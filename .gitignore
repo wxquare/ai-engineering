@@ -1,0 +1,8 @@
+book/
+node_modules/
+.agents/work/
+.agents/worktrees/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/

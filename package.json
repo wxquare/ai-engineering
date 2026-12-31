@@ -1,0 +1,16 @@
+{
+  "name": "ai-engineering",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20 <23"
+  },
+  "scripts": {
+    "check:snippets": "node tools/check-ai-book-snippets.js",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "js-yaml": "^4.3.3",
+    "markdown-it": "^14.5.0"
+  }
+}
