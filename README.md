@@ -4,7 +4,7 @@
 
 ## 阅读入口
 
-- [在线阅读](https://wxquare.github.io/ai-engineering-pages/)
+- [在线阅读](https://wxquare.github.io/ai-engineering/)
 - [书籍介绍](src/README.md)
 - [五部分、26 章与附录目录](src/SUMMARY.md)
 - [从零训练 LLM 配套实验](labs/llm-from-scratch/README.md)
@@ -19,7 +19,7 @@
 
 ## 自动发布
 
-推送 main 后自动检查、测试并构建，将通过验证的同一份产物发布到公开静态仓库 wxquare/ai-engineering-pages。PR 与其他分支只检查。部署密钥只可写静态仓库，博客不参与。make publish 仍可在本地手动发布。
+推送 main 后自动检查、测试并构建，生成内容写入本仓库 gh-pages 分支，并通过 GitHub Actions 发布 Pages。PR 与其他分支只检查。
 
 ## 实验验证与许可
 

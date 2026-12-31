@@ -14,7 +14,7 @@ command = "python3 tools/mermaid-preprocessor.py"
 [output.html]
 additional-css = ["version-register.css"]
 mathjax-support = true
-site-url = "/ai-engineering-pages/"
+site-url = "/ai-engineering/"
 git-repository-url = "https://github.com/wxquare/ai-engineering"
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
 

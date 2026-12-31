@@ -1,7 +1,7 @@
 PYTHON = python3
 RUBY ?= ruby
 MDBOOK ?= $(shell command -v mdbook 2>/dev/null || echo .agents/work/bin/mdbook)
-.PHONY: check test build serve publish
+.PHONY: check test build serve
 check:
 	$(RUBY) scripts/verify-editorial-integrity.rb
 	npm run check:snippets
@@ -19,8 +19,6 @@ build:
 serve:
 	$(MDBOOK) serve --port 4002
 
-publish:
-	$(PYTHON) tools/publish_pages.py
 
 .PHONY: verify-migration
 verify-migration:
