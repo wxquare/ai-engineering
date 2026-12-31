@@ -1,5 +1,10 @@
 name: Validate companion lab
 on:
+  push:
+    branches: [main]
+    paths: ['labs/llm-from-scratch/**', '.github/workflows/lab-tests.yml']
+  pull_request:
+    paths: ['labs/llm-from-scratch/**', '.github/workflows/lab-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read

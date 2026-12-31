@@ -25,4 +25,4 @@
 
 最小 GPT 实验有独立依赖，不纳入常规书稿检查。运行前阅读 labs/llm-from-scratch/README.md。不因书稿构建通过而宣称完成训练验证。原始图片和第三方载荷声明见 IMAGE-SOURCES.md、THIRD_PARTY_NOTICES.md。原创内容的公开许可仍待权利人明确，本地与仓库迁移不新增许可承诺。
 
-配套实验另有手动触发的 Validate companion lab 工作流，使用 CPU 验证最小训练、检查点恢复及生成行为，不占用日常书稿发布链路。迁移原稿摘要可通过 make verify-migration 单独核对，日常正文编辑不会被历史快照锁定。
+配套实验另有 Validate companion lab 工作流，在修改实验或其工作流时自动执行，也支持手动触发，使用 CPU 验证最小训练、检查点恢复及生成行为，不占用日常书稿发布链路。迁移原稿摘要可通过 make verify-migration 单独核对，日常正文编辑不会被历史快照锁定。
