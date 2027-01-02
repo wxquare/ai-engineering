@@ -1,8 +1,10 @@
-# 第 22 章 Hermes Agent 系统：长期运行 Agent Runtime 的实现、使用与调优
+<a id="第-22-章-hermes-agent-系统长期运行-agent-runtime-的实现使用与调优"></a>
+
+# 第 23 章 Hermes Agent 系统：长期运行 Agent Runtime 的实现、使用与调优
 
 > Hermes Agent 的核心不是“多一个聊天入口”，而是把一个会积累记忆、沉淀技能、跨入口工作、可扩展工具、并生成训练轨迹的个人 Agent，做成一个长期运行的运行时：Gateway 拥有会话的权威状态，AIAgent 负责一次回合的模型与工具循环，记忆、技能和会话搜索在两者之间形成一条学习闭环。也正因为它是长期在线、能替人行动的系统，安全边界比功能更重要。
 
-本章把 Hermes 作为产品核验型特殊案例保留，因为长期会话、Skills、Gateway、Cron 和学习闭环需要绑定真实项目源码说明；适用范围仅限第 22 章。Hermes 的入口消息、记忆/Skill/工具证据、工具效果、admission/会话/投递状态和交付验收，分别对照 ALR 的告警输入、Evidence、受控动作、Run/Operation/通知状态和诊断报告验收。涉及告警、Runbook、建单与回执恢复的教学轨迹继续沿用 ALR；未由源码证明的可靠恢复能力明确标为本书教学扩展。
+本章把 Hermes 作为产品核验型特殊案例保留，因为长期会话、Skills、Gateway、Cron 和学习闭环需要绑定真实项目源码说明；适用范围仅限第 23 章。Hermes 的入口消息、记忆/Skill/工具证据、工具效果、admission/会话/投递状态和交付验收，分别对照 ALR 的告警输入、Evidence、受控动作、Run/Operation/通知状态和诊断报告验收。涉及告警、Runbook、建单与回执恢复的教学轨迹继续沿用 ALR；未由源码证明的可靠恢复能力明确标为本书教学扩展。
 
 **资料核验日期：2026-10-23。** 本章分析 NousResearch/hermes-agent 仓库的固定提交 `907e3224c432647567cc4dd7aebcdf258971896a`（提交时间 2026-10-23 01:48 UTC）。源码与文档都固定到这一提交。本章的行为结论来自阅读源码与文档，没有运行验证、没有故障注入。
 
@@ -25,9 +27,13 @@
 
 版本、历史核验日期与未验证边界汇总见[附录 C 版本总表](../appendix/tools.md#case-version-register)；具体论点仍以本章相邻引用及章末原始来源为准。
 
-## 22.1 组成：Hermes 由哪些部分构成
+<a id="221-组成hermes-由哪些部分构成"></a>
 
-### 22.1.1 定位：一个长期运行、自我改进的 Agent Runtime
+## 23.1 组成：Hermes 由哪些部分构成
+
+<a id="2211-定位一个长期运行自我改进的-agent-runtime"></a>
+
+### 23.1.1 定位：一个长期运行、自我改进的 Agent Runtime
 
 Hermes 的官方自述是“a self-improving AI agent”，README 强调它“built-in learning loop”（内置学习闭环），并把 Telegram、Discord、Slack、WhatsApp、Signal 和 CLI 全部收进“a single gateway process”[[1]](#ref-1)。这句“单一 gateway 进程承载多入口”是理解它的钥匙：与把入口当旁路的系统不同，Hermes 的 Gateway 是会话的权威写者，所有入口都向它提交输入（见 22.3.1）。
 
@@ -35,13 +41,17 @@ Hermes 的官方自述是“a self-improving AI agent”，README 强调它“bu
 
 安全定位上，Hermes 的 SECURITY.md 说得非常直白：**“唯一的安全边界是操作系统”**——审批门、输出脱敏、模式扫描器、工具 allowlist 都不是 containment[[30]](#ref-30)。这一条是 22.5 整个实践部分的框架。
 
-### 22.1.2 代码组织：facade 与 siblings
+<a id="2212-代码组织facade-与-siblings"></a>
+
+### 23.1.2 代码组织：facade 与 siblings
 
 Hermes 的代码组织有一个显式的约定：每个曾经的 god file 是**门面**（公共入口 + 被其他包 import 的名字），`<stem>_<topic>.py` 兄弟文件各管一个主题；项目开发指南要求“按主题找代码，不要读门面”，文件不超过 2000 行[[1]](#ref-1)。所以 `run_agent.py`（约 1500 行）、`gateway/run.py`（约 5200 行）、`hermes_state.py`（约 1700 行）只是门面，机制在 `agent/turn_*.py`（约 30 个阶段文件）、`gateway/run_*.py`、`hermes_state_*.py`（60 个文件）里。读 Hermes 源码时，这是一个必须遵守的地图[[1]](#ref-1)。
 
 顶层目录含 `agent/`（回合循环）、`gateway/`（多入口控制面）、`hermes_cli/`（CLI）、`tools/`（工具与后端）、`cron/`（定时）、`plugins/`（平台适配器与模型 provider）、`skills/`（内置技能）、`optional-skills/`（官方可选）、`plugin-catalog/`（目录条目随版本变化）等[[3]](#ref-3)。
 
-### 22.1.3 核心对象
+<a id="2213-核心对象"></a>
+
+### 23.1.3 核心对象
 
 | 对象 | 位置 | 职责 |
 | --- | --- | --- |
@@ -57,7 +67,9 @@ Hermes 的代码组织有一个显式的约定：每个曾经的 god file 是**�
 | `MemoryStore` | `tools/memory_tool_store.py` | 内置 Markdown 记忆 |
 | `SessionDB` | `hermes_state.py` | SQLite 会话库门面 |
 
-### 22.1.4 状态与存储
+<a id="2214-状态与存储"></a>
+
+### 23.1.4 状态与存储
 
 状态目录默认 `~/.hermes`（`HERMES_HOME` 覆盖）。关键布局：`config.yaml`（行为配置）、`.env`（只放密钥）、`auth.json`（OAuth 凭据）、`SOUL.md`、`memories/`（MEMORY.md、USER.md）、`skills/`、`cron/`、`sessions/`、`logs/`[[5]](#ref-5)。命名 profile 目录是 `<root>/profiles/<name>/`，各带独立 `state.db`、配置、日志[[5]](#ref-5)。一个例外是 Kanban 数据库：默认看板 DB 在共享根 `<root>/kanban.db`，是跨 profile 共享状态，与“profile 是岛”的默认隔离不同[[11]](#ref-11)。
 
@@ -65,19 +77,25 @@ Hermes 的代码组织有一个显式的约定：每个曾经的 god file 是**�
 
 除会话库外，还有一套运行时账本表支撑恢复：`session_admissions`（durable 输入 FIFO，`intent ∈ {queue, steer, redirect}`、`status ∈ {queued, started, unknown, terminal}`）、`worker_executions`（cron/child/compute/kanban）、`worker_receipts`、`runtime_epoch`（epoch + instance_id 单行）、`session_turn_leases`（跨进程回合租约）[[7]](#ref-7)。
 
-### 22.1.5 进程与部署形态
+<a id="2215-进程与部署形态"></a>
+
+### 23.1.5 进程与部署形态
 
 可核对的进程形态有七种：CLI/`hermes chat`/TUI 客户端；gateway 守护进程（常驻服务或按需拉起）；进程外 managed worker（bypass/safe 会话、custom-provider、kanban/cron 等）；TUI（Node/Ink 前端 + Python 后端）；`hermes serve` 无头后端（端口默认 9119）；ACP stdio 服务；cron（gateway 内置 ticker 线程，或外部 `hermes cron tick`）[[23]](#ref-23)。console scripts 有三个：`hermes`、`hermes-agent`（legacy 单查询 runner）、`hermes-acp`[[6]](#ref-6)。
 
 多 profile 复用进程：`gateway.multiplex_profiles` 默认未设，启动时由 `resolve_multiplex_mode` 裁决——无阻塞项则 True；显式 `false` 已退役为“拓扑 opt-out”（只告警，视同未设）；有阻塞项（s6 容器、仍自有 gateway 的次要 profile、重复 bot 凭据）时降级为单 profile[[9]](#ref-9)。多 profile 隔离靠两个 contextvar 作用域（`hermes_home` 与 secret scope）叠加，`get_secret()` 在 multiplex 开启而无作用域时抛 `UnscopedSecretError`（fail closed）[[9]](#ref-9)。
 
-### 22.1.6 模型接入与执行后端
+<a id="2216-模型接入与执行后端"></a>
+
+### 23.1.6 模型接入与执行后端
 
 模型接入由共享解析器 `resolve_runtime_provider()` 按“梯子”逐级返回：禁用 provider 守卫 → 快捷名 → 命名自定义 provider → 本地端点 → 显式 `--api-key/--base-url` → 凭证池 → OAuth → 环境变量 → bedrock → OpenRouter/裸 custom 回退 → `model.openai_runtime` 覆盖[[8]](#ref-8)。执行后端（terminal backend）内置 6 个：`local`、`docker`、`ssh`、`modal`、`daytona`、`vercel_sandbox`（另有 `managed_modal`）；Singularity 已从内置后端变为官方插件，这是相对较早实现的变化[[22]](#ref-22)。工具集由 `toolsets.py` 的 `_HERMES_CORE_TOOLS` 与平台预设（`hermes-cli`、`hermes-telegram`、`hermes-acp` 等）定义[[2]](#ref-2)。
 
 provider 梯子的完整顺序是（“梯子的顺序即行为——每级返回或抛出，否则落到下一级”）：禁用 provider 守卫 → `moa`/`anthropic@azure`/`azure-foundry`/`vertex` 快捷名 → 命名自定义 provider → 本地端点旁路 → `auth.resolve_provider`（显式 `--api-key/--base-url`）→ 凭证池 → OAuth（nous/codex/xai/qwen 等）→ 外部进程 → anthropic 环境变量 → bedrock → 注册表 api_key provider → OpenRouter/裸 custom 回退 → `model.openai_runtime` 覆盖（可改写 api_mode 为 `codex_app_server`）[[8]](#ref-8)。bundled 模型 provider 插件目录 `plugins/model-providers/` 承载各模型后端；每个 provider 的 key 只发往其自己的 base URL[[8]](#ref-8)。
 
-### 22.1.7 记忆、技能与学习闭环
+<a id="2217-记忆技能与学习闭环"></a>
+
+### 23.1.7 记忆、技能与学习闭环
 
 记忆分“内置 Markdown 记忆”与“外部 memory provider”两层：内置 provider 把条目写进 `MEMORY.md`（预算 2200 字符）与 `USER.md`（1375 字符）；外部 provider 至多一个，仓库自带 `byterover`、`retaindb`，其余（honcho、mem0 等）在 plugin-catalog 里由 `hermes plugins install` 安装[[12]](#ref-12)。技能遵循 SKILL.md + YAML frontmatter，渐进披露：技能索引（名称 + ≤60 字符描述）每次会话注入，正文按需读取[[4]](#ref-4)。
 
@@ -95,11 +113,15 @@ state.db 的表列值得看一眼，因为它决定了能观测什么：`session
 
 会话路由的镜像文件 `sessions.json` 是 `session_key → session_id` 的映射加条目元数据（原子写），SQLite 为 canonical、`sessions.json` 是镜像；镜像存在不构成 SQLite 故障时仍能按原权威契约执行的保证[[7]](#ref-7)。`get_hermes_home()` 的解析顺序是：context-local override → `HERMES_HOME` 环境变量 → 平台默认（macOS/Linux `~/.hermes`，Windows `%LOCALAPPDATA%/hermes`）[[5]](#ref-5)。
 
-## 22.2 启动：从入口到首轮
+<a id="222-启动从入口到首轮"></a>
+
+## 23.2 启动：从入口到首轮
 
 Hermes 的启动要回答两层问题：一个入口进程怎样起来，以及一个 AIAgent 回合怎样从“装配”走到“可以发第一个模型请求”。它没有单一入口，所以“启动”要按入口分别看。
 
-### 22.2.1 命令入口与 Profile 解析
+<a id="2221-命令入口与-profile-解析"></a>
+
+### 23.2.1 命令入口与 Profile 解析
 
 `hermes` 控制台脚本指向 `hermes_cli.main:main`[[6]](#ref-6)。Profile 在其余 Hermes 模块导入**之前**解析：`_apply_profile_override()` 在 main.py 模块加载时执行，规则是显式 `--profile/-p` 优先，其次 `HERMES_HOME` 已指向 `profiles/<name>`，再读默认根下 `active_profile`；结果写入 `os.environ["HERMES_HOME"]`，并把 `--profile` 从 argv 剥掉。源码注释强调 profiles 模块内部异常绝不阻止启动（告警并用默认）[[10]](#ref-10)。
 
@@ -107,13 +129,17 @@ Hermes 的启动要回答两层问题：一个入口进程怎样起来，以及�
 
 无 provider 配置时的首启保护：`_has_any_provider_configured()` 为假且不是 TUI → `_first_run_setup_guard` 并返回；TUI 自己渲染 “Setup Required”[[10]](#ref-10)。插件/MCP/hook 发现是“按命令类型条件触发”的：对 `chat` 与 TUI，客户端**不做**插件/MCP 发现，因为“gateway 自己发现并拥有 MCP servers”——源码注释给出理由：避免第二份 MCP server 与跨进程发现锁（源码注释报告 2.0 秒（非本书实测），一台 stdio server）[[10]](#ref-10)。
 
-### 22.2.2 经典 CLI 到 gateway 的接入
+<a id="2222-经典-cli-到-gateway-的接入"></a>
+
+### 23.2.2 经典 CLI 到 gateway 的接入
 
 经典 CLI 的 `AIAgent` 其实是 `GatewayAgent`：`cli_agent_setup_mixin.py` 里 `from hermes_cli.gateway_agent import GatewayAgent as AIAgent  # the gateway runs the turn`[[3]](#ref-3)。会话存储取 `GatewaySessionStore`（“gateway is the single writer”），`_ensure_gateway_session()` 创建/恢复会话并**采用 gateway 返回的 session id**[[8]](#ref-8)。
 
 连接并按需拉起 gateway：`GatewayConnection.start(timeout=90)`；未显式 `HERMES_TUI_GATEWAY_URL` 时调用 `ensure_gateway_runtime(home, idle_exit=True)`；显式远端 URL 失败**永不**本地拉起替代。无回退文案是 “Gateway connection failed; no local fallback”[[23]](#ref-23)。`ensure_gateway_runtime` 的语义是“只发现或请求一次，不安装服务”：观察到 `absent` 才启动，优先已安装服务，否则 `spawn_unmanaged_gateway`；源码注释强调 “A successful service command or Popen is not session readiness.”——READY 由发现协议判定，不是 Popen 成功[[23]](#ref-23)。
 
-### 22.2.3 Gateway 冷启动到 READY
+<a id="2223-gateway-冷启动到-ready"></a>
+
+### 23.2.3 Gateway 冷启动到 READY
 
 `gateway.run.start_gateway()` → `gateway.run_bootstrap.start_gateway()`，主体在 `GatewayRunner.start()`（`gateway/run_startup.py`）。真实顺序比早期实现的八阶段表多了两项：**PID 文件用 `O_EXCL` 抢在适配器之前**，**控制 socket 失败即中止启动**；MCP 发现发生在 `runner.start()` 之前；cron ticker 与 housekeeping 在 `runner.start()` 之后、READY 之前[[24]](#ref-24)。核心顺序是：①设 `HERMES_EXEC_ASK=1`、记录启动代码指纹；②加载 gateway 配置（“配置裁决先于重复实例守卫”）；③并行启动环境探针；④multiplex 裁决；⑤同 `HERMES_HOME` 重复实例守卫（`--replace` 需证明所有权）；⑥全有或全无预留 profile 运行所有权；⑦抢 PID 文件；⑧恢复离开核心的功能；⑨构造 `GatewayRunner` 并 `initialize_gateway_runtime`；⑩信号处理器；⑪控制 socket（失败即中止）；⑫MCP 发现（执行器线程，失败非致命）→ `runner.start()`；⑬cron ticker 与 housekeeping；⑭`publish_gateway_runtime_ready`[[24]](#ref-24)。
 
@@ -121,11 +147,15 @@ Hermes 的启动要回答两层问题：一个入口进程怎样起来，以及�
 
 启动门控是有界的：恢复期间入站事件排队，`_finish_startup_restore` 对启动恢复任务等待上限 30 秒（可配）、对预热等待上限 20 秒，超时只警告、继续放行入站，后台任务不取消；`finally` 保证闸门无论怎样都放开。源码 docstring 说得很清楚：“availability outranks prompt completeness for a WEDGED init”——可用性优先于提示完备性[[24]](#ref-24)。
 
-### 22.2.4 平台连接失败的分级
+<a id="2224-平台连接失败的分级"></a>
+
+### 23.2.4 平台连接失败的分级
 
 平台连接结果分级处理：全部连上 → 正常；有“不可重试”失败但仍有已连平台 → `degraded`；零连接且只有不可重试错误 → `_startup_fail_fatal_config`（退出码 78）；致命与瞬时混合 → 保持存活走重试；零启用平台 → 仍运行（供 cron）[[24]](#ref-24)。重连看门狗指数退避 30 秒 → 300 秒封顶，可重试失败永远重试，持续失败超过 `reconnect_attention_after`（默认 7200 秒）后标 `needs_attention`[[24]](#ref-24)。启动存活看门狗（`hermes_startup_watchdog.py`）在导入 gateway 之前武装，事件循环 300 秒未就绪就转储线程栈、以服务重启码 75 退出；它用“阶段性进度租约 + CPU 进展”避免误杀慢启动（schema 迁移这类低 CPU 阶段靠进度租约证明存活）[[25]](#ref-25)。
 
-### 22.2.5 AIAgent 装配
+<a id="2225-aiagent-装配"></a>
+
+### 23.2.5 AIAgent 装配
 
 `AIAgent.__init__` → `agent.agent_init.init_agent()`。装配顺序（源码行号可核）：①safe worker 时强制跳过 context files/memory/后台复盘；②`iteration_budget = iteration_budget or IterationBudget(max_iterations)`；③`_resolve_api_mode` + `_finalize_routing`；④`_build_client` + `_init_fallback_chain`；⑤`_load_tools`（工具快照）；⑥`_init_session_state`；⑦`_init_memory`、`_apply_agent_section`（`api_max_retries` 默认 3、`auto_recovery_cycles` 默认 5）、`_parse_compression_config`、`_resolve_context_length`、`_build_context_engine`、`_enforce_minimum_context`、`_inject_context_engine_tools`、`_init_usage_state`；⑧`_snapshot_primary_runtime`[[3]](#ref-3)。
 
@@ -135,7 +165,9 @@ Hermes 的启动要回答两层问题：一个入口进程怎样起来，以及�
 
 `init_agent` 装配的完整顺序（含一些容易遗漏的步骤）：safe worker 强制跳过上下文/记忆/后台复盘 → 绑定透传参数与网关身份参数、`IterationBudget(max_iterations)` → `_resolve_api_mode` + `_finalize_routing` → 默认控制状态、`_init_prompt_cache_config`、`_init_turn_state` → `_build_client` + `_init_fallback_chain` → `_load_tools` → `_init_session_state` → 读一次 `load_config_readonly()` → `_init_memory`、`_apply_agent_section`（`api_max_retries` 默认 3、`auto_recovery_cycles` 默认 5）、`_parse_compression_config`、`_resolve_context_length`、`_build_context_engine`、`_enforce_minimum_context`、`_inject_context_engine_tools`、`_init_usage_state` → `_snapshot_primary_runtime`[[3]](#ref-3)。工具快照 `_load_tools` 的顺序是：先 `recover_at_startup`（离开核心的功能）、`discover_plugins()`（multiplex 下必须在快照前做，因为 HERMES_HOME 可能已换）、`session_disabled_toolsets` → `get_tool_definitions(enabled, disabled)` → `prune_oneshot_tools`（有限的 `-q` 运行去掉技能写入工具）→ `agent_tool_drops`[[3]](#ref-3)。
 
-### 22.2.6 首轮边界
+<a id="2226-首轮边界"></a>
+
+### 23.2.6 首轮边界
 
 首轮入口 `TurnFacadeMixin.run_conversation`：先取消后台 review，建立 task/session/relay/accounting 作用域，**申请持久回合租约**（`session_turn_leases`，`LEASE_TTL_SECONDS = 300`、等待上限 `LEASE_WAIT_SECONDS = 1800`、刷新间隔默认 60 秒），再进 `conversation_loop.run_conversation`；租约/准入失败会提前结束而不进入模型循环[[3]](#ref-3)。这个跨进程租约的意义在于：同一 state.db 上的多个进程（Desktop、CLI resume、gateway）可能并发，租约续租失败/到期时 `agent.interrupt(hard_cancel=True, tool_reason="session turn lease lost")` 保护 transcript[[16]](#ref-16)。
 
@@ -143,7 +175,9 @@ system prompt 的恢复或构建在 `_restore_or_build_system_prompt`：有历�
 
 后端是惰性创建的：`ensure_task_env()` 在首次需要环境的能力调用时才创建本地/Docker/SSH 等后端，命中活跃环境则复用；local 返回 None；失败记 warning 返回 None。这条“首条终端命令才创建后端”是启动耗时与首轮时延的边界[[22]](#ref-22)。
 
-## 22.3 执行：一条消息从进来到出去
+<a id="223-执行一条消息从进来到出去"></a>
+
+## 23.3 执行：一条消息从进来到出去
 
 `cmd_chat` 有三条子路径：`stream-json` 或“bypass”（safe-mode/ignore-user-config）→ 纯传输客户端 `launch_gateway_chat`；否则判定 TUI（`--tui/--cli` 标志、TTY、`HERMES_TUI`、`display.interface`）→ `_launch_tui`（**替换当前进程**为 Node/Ink TUI）；否则进入经典 CLI（`HermesCLI`）[[10]](#ref-10)。CLI 每次进入 agent 之前重新解析凭证（密钥轮换/令牌刷新无需重启）：`_ensure_runtime_credentials()`，失败时尝试 fallback[[8]](#ref-8)。
 
@@ -152,7 +186,9 @@ system prompt 的恢复或构建在 `_restore_or_build_system_prompt`：有历�
 首轮的跨进程回合租约是 Hermes 对“同 state.db 多进程并发”的回答：`session_turn_leases` 表（`conversation_id` 主键，holder/acquired_at/expires_at），`LEASE_TTL_SECONDS = 300`、获取等待上限 1800 秒、刷新间隔 60 秒；续租用 holder 限定的 UPDATE，SQLite 锁冲突只在下一次尝试仍能在到期前完成时当作“漏一拍”；续租真失败/到期则 `agent.interrupt(hard_cancel=True, tool_reason="session turn lease lost")` 保护 transcript[[16]](#ref-16)。此外还有一道独立的活跃度看门狗：`turn_liveness.timeout_s = 600`、`poll_s = 15`，因为“续租本身不算进展，一个静默卡死的 turn 会永远续租”[[16]](#ref-16)。
 
 
-### 22.3.1 端到端路径与授权
+<a id="2231-端到端路径与授权"></a>
+
+### 23.3.1 端到端路径与授权
 
 平台适配器把原始事件规范化为 `MessageEvent`。Gateway 侧 `_handle_message()` 的阶段顺序（源码 docstring 是 “auth → command check → running-agent interrupt → get/create session → build context → run agent → return response”）：`_hm_admit_event`（授权、profile 路由、忽略频道、plugin hook）→ `_hm_estop_gate`（全局暂停）→ `_session_key_for_source` → 待回复拦截 → `_hm_authority_admission`（若本事件归 session authority 的 durable FIFO，则在此被“拥有”并返回）→ 驱逐泄漏的 `_running_agents` 槽 → 若会话仍在运行 → busy 处理 → 斜杠命令 → 外部 drain 守卫 → `_claim_active_session_slot`（`max_concurrent_sessions` 上限）→ **在任何 await 之前**把 `turn.agent = _AGENT_PENDING_SENTINEL` 占位（防止同会话并发生成重复 agent）→ `_begin_session_run_generation` → `_handle_message_with_agent`[[19]](#ref-19)。
 
@@ -176,13 +212,17 @@ system prompt 的恢复或构建在 `_restore_or_build_system_prompt`：有历�
 
 这个取舍牺牲自动完成率来避免盲目重放。它特别适合用户可以介入的会话，却会让无人等待的 cron/自动化任务需要另一种结算策略。固定提交对无人等待的未知工作按 interrupted 结算，并不承诺原动作从未发生；运营者仍需保留后续核验入口。这也是为什么会话状态与业务 Operation 必须分开，而不能用一张“任务成功率”掩盖未知效果。[[7]](#ref-7)
 
-### 22.3.2 Agent Loop：阶段边界与继续条件
+<a id="2232-agent-loop阶段边界与继续条件"></a>
+
+### 23.3.2 Agent Loop：阶段边界与继续条件
 
 一次迭代的阶段顺序（源码 docstring 都写 “in the original order”）：`begin_iteration`（应用 redirect、重置 checkpoint 去重、中断/review 预算/迭代预算出口）→ `prepare_iteration`（steer 文本作为新 user 行追加；幽灵行过滤；缓存断点只在空白规整、孤儿清理、仅思考消息丢弃/user 合并之后注入）→ `assemble_api_request` → `run_preflight_gate` → **API 重试内循环** `_run_api_retry_loop` → `apply_retry_restarts` → `normalize_model_response` → 有 tool_calls 走 `run_tool_round` 否则 `finish_text_response` → 外层异常 `handle_outer_loop_error`；循环外 `finalize_turn`[[17]](#ref-17)。
 
 迭代上限默认值是**无限**（`max_iterations = sys.maxsize`），配置文档里 “unlimited by default — the turn cap caused more problems than it solved”；`agent-loop.md` 写 “Default: 500 iterations” 是过时文档，不可引用[[17]](#ref-17)。API 重试预算：`api_max_retries` 默认 3，超出后还有“耗尽后自动恢复阶梯” `auto_recovery_cycles` 默认 5（0=关）；外层异常最多 8 次（与 max_iterations 取小）[[17]](#ref-17)。
 
-### 22.3.3 工具调度：并行、串行与分段
+<a id="2233-工具调度并行串行与分段"></a>
+
+### 23.3.3 工具调度：并行、串行与分段
 
 工具执行有三条路径：并发、顺序、分段。并发批次上限 `_MAX_TOOL_WORKERS = 8`，批并发超时默认 420 秒；`_NEVER_PARALLEL_TOOLS` 与只读安全集、路径作用域（同路径冲突则串行）、`supports_parallel_tool_calls`（默认 False）决定一个工具能否并行[[18]](#ref-18)。纯读更易并行、路径不冲突的文件工具才并行、高副作用/交互式串行，这是源码里三层规划函数的规则[[18]](#ref-18)。
 
@@ -194,7 +234,9 @@ system prompt 的恢复或构建在 `_restore_or_build_system_prompt`：有历�
 
 工具环路护栏（tool_loop_guardrails）是防止模型空转的独立一层：每轮跟踪 (工具, 参数, 结果) 观察，决定 warn/block/halt；警告默认开，硬停止在交互平台默认关、在无人值守的 gateway/cron 平台默认开；阈值是相同参数失败 warn 2/block 5、同工具不同参数 warn 3/halt 8、相同 (工具,参数,结果) 连续 3 次触发 NOTICE、周期环检测最长周期 4、历史窗口 64[[18]](#ref-18)。护栏的豁免规则：`terminal`/`execute_code`/`process_manage`/`browser_navigate`/`web_extract` 属“失败即正常输出”的工具（只警告不 halt）；写文件、patch、终端等成功调用视为进展，使此前失败签名的下一次重试变成“新实验”；被限流（429）的失败不计入连击[[18]](#ref-18)。
 
-### 22.3.4 上下文构造与系统提示三档
+<a id="2234-上下文构造与系统提示三档"></a>
+
+### 23.3.4 上下文构造与系统提示三档
 
 system prompt 分三档，归属与早期实现不同（早期实现把 MEMORY/USER 放 Stable、Skills 放 Context 是错的）[[4]](#ref-4)：
 
@@ -210,19 +252,25 @@ AIAgent 复用是 gateway 降低每轮装配开销的机制：缓存键是 sessi
 
 回合内上下文装配的“请求局部”部分不缓存：缓存断点最后注入；`ephemeral_system_prompt` 只在 API 调用时注入、不缓存；`prefill_messages`；steer/redirect 文本；预算警告附在最新工具结果尾部；surface-switch/skills-index-delta 一次性 note 走 per-turn user 消息通道[[4]](#ref-4)。回合内中断点：`_interruptible_api_call` 在后台线程发 HTTP，主线程等待“响应/中断事件/超时”，中断时丢弃 API 线程响应；redirect 取消在途模型请求并在同一回合继续，或在工具边界 steer[[17]](#ref-17)。
 
-### 22.3.5 压缩与缓存规划
+<a id="2235-压缩与缓存规划"></a>
+
+### 23.3.5 压缩与缓存规划
 
 压缩触发阈值 `compression.threshold` 默认 0.50，但窗口小于 512K token 的模型被**只升不降**地抬到 ≥0.75（注释称否则“compaction re-fires every 1-2 turns”）——所以 agent-loop.md 写的 “50%” 对多数模型不是实际触发点[[13]](#ref-13)。相关参数：`protect_last_n` 20、`target_ratio` 0.20、`max_attempts` 3、`keep_recent_tokens` 20000；此外 Gateway 侧还有一道 85% 的会话 hygiene 预压缩安全网，独立于 agent 内压缩[[13]](#ref-13)。压缩把旧轮次摘要为一个 compact 条目，**完整历史仍在磁盘**，分割点保持 assistant 工具调用与 toolResult 成对[[13]](#ref-13)。
 
 缓存规划有三种布局：static 前缀拆分 + 最近 2 条非 system 消息；legacy “system-and-3”；native tool cache（tools 末项 + 最后 2 个已完成事务端点）[[4]](#ref-4)。客户端构造缓存标记不证明服务端命中，以 usage 的 `cache_read_tokens/cache_write_tokens` 为准[[7]](#ref-7)。
 
-### 22.3.6 委派、Kanban 与 MoA
+<a id="2236-委派kanban-与-moa"></a>
+
+### 23.3.6 委派、Kanban 与 MoA
 
 复杂任务有四层能力（本书归纳）：单 Agent 工具链、`delegate_task` 子 Agent、Kanban、MoA。`delegate_task` 的模型可见参数只有 `tasks[]{goal, context, output_schema, images, group}`、`action(spawn|list|steer|stop)`、`subagent_id`、`message`；`role`/`toolsets`/`max_iterations`/`background` **不是**模型参数；`role` 被忽略（能力由深度推出），`goal` 是子 Agent 的首条 user 消息而不是 system prompt[[14]](#ref-14)。并发默认 `max_concurrent_children` 10、`max_spawn_depth` 1；顶层委派总是后台，结果作为新回合回流；子超时是无进展窗口（默认无限），心跳 30 秒、停滞 15 个周期（450 秒）判陈旧[[14]](#ref-14)。
 
 Kanban 是持久化编排：dispatcher 按 tick（默认 60 秒）调 `dispatch_once`，先回收僵尸/过期 claim/崩溃 worker，再 `recompute_ready`（依赖提升）、`claim_task`（CAS `status='ready' AND claim_lock IS NULL`，事务内复检父任务）。状态集合是 triage/todo/scheduled/ready/running/blocked/review/done（+archived），`blocked` 分 4 种 `block_kind`[[11]](#ref-11)。MoA 是虚拟 provider：preset=模型名，reference 并发上限 8，advisory view 预算 4000 字符，缓存键 `preset+SHA256(advisory view)+labels`，`fanout` 有 `user_turn`（默认）/`per_iteration`/`every_n` 三档[[14]](#ref-14)。
 
-### 22.3.7 会话持久化与记忆写入
+<a id="2237-会话持久化与记忆写入"></a>
+
+### 23.3.7 会话持久化与记忆写入
 
 谁写库：gateway 的 session authority 是 canonical 写者；agent 通过 `_flush_messages_to_session_db` 写增量消息；异常路径用 `display_metadata` 里的 owner marker 做“失败写入仲裁”，不是通用 exactly-once[[7]](#ref-7)。写失败的后果：SessionDB 写预算耗尽 → 回合以 `session_persistence_failed:locked` 结束；工具前持久化失败 → 回合结束；system prompt 持久化失败 → 后续回合重建并 miss 前缀缓存[[7]](#ref-7)。
 
@@ -250,15 +298,21 @@ Kanban 是持久化编排：dispatcher 按 tick（默认 60 秒）调 `dispatch_
 
 
 
-### 22.3.8 定时任务：调度与交付分开追踪
+<a id="2238-定时任务调度与交付分开追踪"></a>
+
+### 23.3.8 定时任务：调度与交付分开追踪
 
 定时任务执行有一条完整主线：tick 默认 60 秒 → tick 锁 → 线程池 + 去重（fire claim TTL 300 秒、心跳 60 秒）→ `run_canonical_job` 经 gateway admission（admission journal 0600 落盘、fsync）→ worker 内全新 `AIAgent(platform="cron")`（禁 messaging/clarify/默认 cronjob，默认不载入项目 context 文件，`skip_background_review=True`）→ 投递（`cron/deliveries.db` 持久投递队列）→ 状态簿记[[23]](#ref-23)。tick 先推进 `next_run_at` 再派发（至多一次语义），同一保存里写 `pending_slot`，`scheduled_instant` 阻止二次触发；`cron.catch_up_missed: false` 跳过超出宽限的错过并记录原因[[23]](#ref-23)。
 
-## 22.4 异常：失败、中断与恢复
+<a id="224-异常失败中断与恢复"></a>
+
+## 23.4 异常：失败、中断与恢复
 
 Hermes 的异常面很大：单机 CLI 的中断、跨进程的回合租约、模型失败与凭证池、Gateway 重启恢复、Kanban 任务的熔断、投递账本、安全拦截。它有一个鲜明的特点：大量“失败”被设计成结构化结果回送给模型或调用方，而不是向上抛。
 
-### 22.4.1 异常分类与证据现状
+<a id="2241-异常分类与证据现状"></a>
+
+### 23.4.1 异常分类与证据现状
 
 | 异常类型 | 关键机制 | 依据 |
 | --- | --- | --- |
@@ -273,7 +327,9 @@ Hermes 的异常面很大：单机 CLI 的中断、跨进程的回合租约、�
 | 记忆写入失败 | 字符预算/文件锁/威胁扫描/每轮 3 次失败上限 | 源码 |
 | 安全拦截 | 审批 fail-closed + hardline 地板 + smart 模式熔断 | 源码 + 文档 |
 
-### 22.4.2 中断与取消：能停什么
+<a id="2242-中断与取消能停什么"></a>
+
+### 23.4.2 中断与取消：能停什么
 
 `AIAgent.interrupt()` 是跨线程的“请求中断”入口：写 `_interrupt_requested`，置位当前执行线程的工具中断位，扇出到并发工具 worker 与子 agent；`hard_cancel=True` 表示显式 `/stop`，否则是软中断（新消息或普通中断）[[16]](#ref-16)。中断原因分“用户类”与“系统类”，退出原因写成 `interrupted_by_system(<issuer>)` 而不是记成用户停止[[16]](#ref-16)。工具层中断位是线程作用域的：网关一个进程里跑多个 agent，中断一个会话不会杀其他会话的工具[[16]](#ref-16)。
 
@@ -302,7 +358,9 @@ Hermes 的异常面很大：单机 CLI 的中断、跨进程的回合租约、�
 
 顺序工具路径里，中断后为剩余每个 tool_call 追加一条取消结果（保持 assistant→tool 配对），一个工具执行后若中断，余下调用写 “skipped ... was not started”；并发批次被中断时，不带中断检查的工具（web_search、read_file）会运行到结束，仅取消未启动的 future[[18]](#ref-18)。经典 CLI 的 Ctrl+C 优先级链是：取消语音录制 → 取消前台 UI 提示 → （即使 agent 正在运行也）先清除已键入草稿 → agent 运行中且输入为空则中断 agent → 2 秒内第二次按下强制退出[[33]](#ref-33)。
 
-### 22.4.3 模型失败：重试、轮换与 fallback
+<a id="2243-模型失败重试轮换与-fallback"></a>
+
+### 23.4.3 模型失败：重试、轮换与 fallback
 
 模型失败处理是一条优先级流水线：`ClassifiedError` 把异常映射为 `{reason, status_code, retryable, should_compress, should_rotate_credential, should_fallback}`，循环只读这些提示，不再自己匹配字符串[[16]](#ref-16)。HTTP 状态静态表：401→auth、402→billing（不可重试）、408→timeout、413→payload_too_large、429→限流、500/502→server_error、503/529→overloaded[[16]](#ref-16)。
 
@@ -314,7 +372,9 @@ Hermes 的异常面很大：单机 CLI 的中断、跨进程的回合租约、�
 
 工具失败的回送形态值得单列，因为它是“失败作为一等结果”的样本：未知工具返回 `{"error": "Unknown tool: <name>"}`；处理器抛异常经 `_sanitize_tool_error` 清洗后返回（上限 2048 字符加 `[TOOL_ERROR]` 前缀，日志保留前 8192 字符）；非字符串且非多模态信封的返回值被替换为契约错误；参数不是合法 JSON 对象时返回 “Tool arguments must be a valid JSON object; tool was not executed.”[[18]](#ref-18)。未知工具名的循环内策略：先 `_repair_tool_call` 自动纠正，纯非法批次逐次累计，第 3 次以 partial 结果退出；无效 JSON 参数前两次不写消息直接重发 API 请求，第 3 次起注入 tool 错误结果[[18]](#ref-18)。
 
-### 22.4.4 上下文超限与压缩失败
+<a id="2244-上下文超限与压缩失败"></a>
+
+### 23.4.4 上下文超限与压缩失败
 
 溢出被分类器判为 `context_overflow`（只带 `should_compress`，不 fallback），413 判为 `payload_too_large`；两者都在 `RETRYABLE_CLIENT_REASONS` 里，所以不会被当成不可重试错误终止[[16]](#ref-16)。压缩尝试上限 `compression.max_attempts` 默认 3（≥1、≤10）；超出后 `fail_turn`，`failure_retryable=False`、`compression_exhausted=True`，提示 `/new` 或 `/compress`[[16]](#ref-16)。Gateway 对 `compression_exhausted` 的处置：非 API 服务器平台默认自动重置会话（旋转到新 session 并迁移排队消息），API 服务器平台为保持会话绑定只返回带类型的错误[[16]](#ref-16)。
 
@@ -322,7 +382,9 @@ Hermes 的异常面很大：单机 CLI 的中断、跨进程的回合租约、�
 
 终端后端的失败分“命令失败”与“基础设施故障”：后端连接/基础设施类故障抛 `EnvironmentConnectionError`（SSH 主机宕机、Docker 守护进程未运行），`terminal_tool` 把它变成结构化 `status: "degraded"` 结果（`exit_code: -1`、`reason`、`retry_hint`），默认 `terminal.degraded_mode: warn`；故障后端被驱逐出缓存[[22]](#ref-22)。前台命令超时默认 180 秒，硬上限 600 秒——超过上限的前台超时不再拒绝，而是把命令提升为受跟踪的后台进程[[22]](#ref-22)。后台进程注册表有界：最多跟踪 64 个进程（LRU 淘汰），滚动输出缓冲 200,000 字符，完成后保留 30 分钟[[27]](#ref-27)。重启后 `recover_from_checkpoint` 只“领养”PID + 启动时间仍匹配的存活进程，不重新执行命令[[27]](#ref-27)。
 
-### 22.4.5 Gateway 重启恢复：Recovery 的恢复标记与年龄阈值分别负责什么
+<a id="2245-gateway-重启恢复recovery-的恢复标记与年龄阈值分别负责什么"></a>
+
+### 23.4.5 Gateway 重启恢复：Recovery 的恢复标记与年龄阈值分别负责什么
 
 重启恢复围绕几个持久化标记展开。`.clean_shutdown` 是“干净退出回执”：只在排空未超时时创建；下次启动若存在，则丢弃孤儿 active-turn 标记并删除回执，不存在才走 `_recover_unclean_sessions`[[24]](#ref-24)。活动 turn 标记 `mark_turn_active` 在发布到内存之前先把 (token, 开始时间) 持久化，`clear_turn_active` 以 token 做 CAS 清除[[13]](#ref-13)。未清洁退出恢复只看“被标记的 turn”：`max_age = max(3600, 2×HERMES_AGENT_TIMEOUT)`，更老的标记只清除不执行[[24]](#ref-24)。
 
@@ -341,7 +403,9 @@ durable 输入队列（`session_admissions`）的恢复语义是“从不重放�
 | started admission 的旧 epoch | recover_session_inputs 将其记 unknown | 不自动重放已开始输入，不证明远端动作未发生 | 人工查询/确认；无人等待的自动化按 interrupted 结算 |
 | orphan tool tail 的 effect_disposition | 副作用尾部保留 unknown，未启动保留 none | 文本标记不是远端幂等，不阻止所有扩展绕路 | 工具与业务资源 owner 查询原动作 |
 
-### 22.4.6 投递账本：带重复提示的有界恢复
+<a id="2246-投递账本带重复提示的有界恢复"></a>
+
+### 23.4.6 投递账本：带重复提示的有界恢复
 
 Gateway 最终回复的持久“投递义务”表 `delivery_obligations`，目标是防止“定稿与平台 ACK 之间崩溃导致回复静默丢失”。检查点依次是 `record_obligation`（任何发送之前）→ `mark_attempting` → `mark_delivered`/`mark_failed`；所有调用尽力而为，账本失败不阻塞发送[[26]](#ref-26)。语义是“带重复提示的有界恢复”：`pending` 补发不带标记，`attempting`（崩溃在 await 中，平台可能已收到）补发附 `RECOVERED_MARKER`（“gateway restarted during delivery, so this may be a duplicate”），`failed` 可由同进程的 runtime 恢复或死 owner 的启动清扫处理，分别带重连或重启提示[[26]](#ref-26)。账本**不保证**恰好一次、不保证永不丢（3 次尝试或 24 小时后 `abandoned`，7 天/500 行后清理）；`gateway.delivery_ledger: false` 时整套关闭，崩溃遗留回复改走 `resume_pending` 重新执行[[26]](#ref-26)。
 
@@ -369,19 +433,25 @@ Gateway 最终回复的持久“投递义务”表 `delivery_obligations`，目�
 
 已发生的外部动作、会话消息、渠道回复可以分别处于成功、未知和失败。一个工具创建事故单成功，不会因消息发送失败而自动回滚；一个带重复提示的回复也不能证明事故单只创建了一次。读者应沿原动作和原投递义务分别追踪，不用某一层的成功替其他层补上事实。
 
-### 22.4.7 Kanban 任务的失败与熔断
+<a id="2247-kanban-任务的失败与熔断"></a>
+
+### 23.4.7 Kanban 任务的失败与熔断
 
 Kanban 的调度器每个 tick 先做回收：回收僵尸 → 回收已结束 run 仍存活的 worker → `release_stale_claims`（claim TTL 默认 15 分钟）→ `reconcile_orphaned_running` → `detect_stale_running`（心跳过期）→ `detect_crashed_workers`（PID 已死）→ `enforce_max_runtime` → `recompute_ready`，之后才按预算 claim 并 spawn[[11]](#ref-11)。崩溃检测用 PID + 进程指纹防 PID 复用，按退出状态分类：rc=0 为 protocol_violation，rc=75 为限流（不计失败），rc=78 为终态 provider 错误（首次即熔断）[[11]](#ref-11)。
 
 熔断器 `_record_task_failure` 把非成功结局（spawn_failed/timed_out/crashed/reclaimed）累加 `consecutive_failures`，达阈值（任务级 `max_retries` > 调度器 `failure_limit` 默认 2）则置 `blocked` 并写 `gave_up` 事件；`infrastructure=True`（主机拒绝 spawn）不计数[[11]](#ref-11)。block→unblock→re-block 循环达 2 次路由到 `triage` 转人工。Kanban 是单主机设计，崩溃检测假设 PID 为本机 PID，不支持跨主机共享同一块板[[11]](#ref-11)。
 
-### 22.4.8 子 Agent 失败与中断传播
+<a id="2248-子-agent-失败与中断传播"></a>
+
+### 23.4.8 子 Agent 失败与中断传播
 
 子 Agent 没有默认墙钟超时（`child_timeout_seconds` 默认 0），配置为正数时是“无进展”上限而非总时长，任何进展信号（一次 API 调用、工具变化、活动时钟）都重置窗口[[14]](#ref-14)。心跳监控是权威的卡死检测：父侧每 30 秒心跳，子 Agent 15 个周期（450 秒）回合间无进展或 40 个周期（1200 秒）卡在同一工具里即判陈旧，之后给 worker 2 秒收集真实结果，否则合成超时[[14]](#ref-14)。
 
 中断传播覆盖仍登记在 `_active_children` 中的 spawn 树：`interrupt()` 对 `_active_children` 快照逐个传播，停止信号落地后才登记的子 Agent 会镜像父级未决的停止，避免孤儿子 Agent 跑到结束[[16]](#ref-16)。失败的子 Agent 不静默：工具结果条目含 `status: "failed"` 与完整 `error`；被停的子 Agent 返回 `status="interrupted"`，`summary` 是停止前最后产出的文本[[14]](#ref-14)。
 
-### 22.4.9 安全、记忆与外部能力的失败语义
+<a id="2249-安全记忆与外部能力的失败语义"></a>
+
+### 23.4.9 安全、记忆与外部能力的失败语义
 
 命令守卫的判定顺序是：隔离后端（docker 且无宿主路径挂载等）只执行用户 deny 规则其余放行 → 否则先过“地板”hardline → 用户 deny → yolo/off → 永久白名单 → 无人值守按各自 deny 配置 → `detect_dangerous_command` 命中则人工决策[[28]](#ref-28)。hardline blocklist 覆盖递归删除根/系统目录、`mkfs`、`dd` 写裸设备、fork bomb 等，在 yolo、`mode: off`、cron approve 之前触发，没有覆盖开关[[28]](#ref-28)。审批超时 fail-closed：超时返回 `BLOCKED: … Silence is not consent.`，不记为拒绝；过期提示不可重开[[28]](#ref-28)。
 
@@ -409,15 +479,21 @@ MCP 失败有独立的降级：单服务器初始连接超时默认 60 秒、首
 
 插件加载失败的隔离：每个插件 import + `register()` 套上 `plugins.load_timeout_seconds`（默认 10 秒）死线，任何 `Exception` 或 `SystemExit`（插件里不受保护的 `sys.exit()` 也不得拖垮进程）都被捕获，处置该插件已注册的内容、移除其事件订阅，其余插件继续加载[[33]](#ref-33)。启动失败与运行期看门狗分两道：启动存活看门狗 300 秒未就绪转储栈并以 75 退出；运行期事件循环活性看门狗每 30 秒探测、10 秒未处理计一次 miss、连续 3 次转储栈硬退出（约 90–120 秒的持续循环阻塞）[[25]](#ref-25)。
 
-### 22.4.10 静态分析的范围与部署验收
+<a id="22410-静态分析的范围与部署验收"></a>
+
+### 23.4.10 静态分析的范围与部署验收
 
 本章静态分析范围为所列固定提交中的 Gateway、运行时账本、turn、中断和投递路径。未公开统一契约的后端错误、工具结果预算和插件行为，不能从某个检索未命中的符号推为产品绝对不支持。部署时还需按实际 backend、插件与配置验证；本文未执行性能测量或故障注入。
 
-## 22.5 实践：用好 Hermes
+<a id="225-实践用好-hermes"></a>
+
+## 23.5 实践：用好 Hermes
 
 这部分每条做法标注“官方建议”或“本书建议”。Hermes 的官方安全文档给了一整套可执行建议，本节的骨架就来自它。
 
-### 22.5.1 先理解安全模型
+<a id="2251-先理解安全模型"></a>
+
+### 23.5.1 先理解安全模型
 
 Hermes 的安全模型官方归纳为八层：用户授权、危险命令审批、文件写保护、容器隔离、MCP 凭据过滤、context 文件扫描、跨会话隔离、输入净化[[29]](#ref-29)。但 SECURITY.md 同时把底线说得很直白：**“唯一的安全边界是操作系统”**——审批门、输出脱敏、模式扫描器、工具 allowlist 都不是 containment；审批门只抓“合作模式”的错误，不抓对抗输出；插件以完整 agent 权限运行，第三方插件的边界是安装前由操作者审阅[[30]](#ref-30)。
 
@@ -425,7 +501,9 @@ Hermes 的安全模型官方归纳为八层：用户授权、危险命令审批�
 
 本书建议用[17.5 的跨层模型](../part3/04-agent-runtime.md#runtime-security)解释上述两种部署：terminal-backend 只覆盖其承诺的工具路径；whole-process wrapping 也仍需检查挂载、凭证与网络，远程 MCP 和业务服务继续按身份与资源鉴权。用合成秘密分别触发 terminal、execute_code、MCP 与插件路径，检查返回内容和后续发送，避免把“终端已隔离”误作“所有工具无法读秘密或外发”。
 
-### 22.5.2 审批、deny 规则与 allowlist
+<a id="2252-审批deny-规则与-allowlist"></a>
+
+### 23.5.2 审批、deny 规则与 allowlist
 
 审批模式 `approvals.mode ∈ {smart, manual, off}`，默认 smart；`off` 等价 `--yolo`，关闭全部审批提示，官方标注“仅用于可信环境（CI/CD、容器等）”[[29]](#ref-29)。`--yolo` 关闭所有危险命令检查，唯独 hardline blocklist 除外；hardline 是“`--yolo` 之下的地板”，合法流程需要 hardline 命令时官方建议“在 agent 之外运行”[[29]](#ref-29)。
 
@@ -433,19 +511,25 @@ Hermes 的安全模型官方归纳为八层：用户授权、危险命令审批�
 
 无人值守上下文的默认值是 deny：`approvals.cron_mode`、`single_query_mode`、`unattended_mode` 默认全 deny，命中危险命令即时返回 `BLOCKED`，而不是阻塞满超时[[28]](#ref-28)。本书建议：把放权做成分层——OS 隔离（容器/专用账户）是第一层，`approvals.deny` 是第二层，`command_allowlist` 是第三层，`approvals.mode: off` 只留给自己完全控制的本地环境。
 
-### 22.5.3 文件写保护与凭据边界
+<a id="2253-文件写保护与凭据边界"></a>
+
+### 23.5.3 文件写保护与凭据边界
 
 文件写保护是“路径层”而非审批：`write_file`/`patch` 对受保护路径（`~/.ssh`、`~/.aws`、`.env`、auth/、vault/、mcp-tokens/、pairing/ 等）直接拒绝、无审批提示；`HERMES_WRITE_SAFE_ROOT` 设置后写入只能落在列出的目录前缀内（Docker 官方镜像自动设为 `/opt/data`）[[29]](#ref-29)。官方警告两条：不要随手把 `HERMES_WRITE_SAFE_ROOT` 写入 `~/.hermes/.env`（设为项目目录会使 agent 无法写 cron/jobs.json 与 profile skills）；写保护只作用于 write_file/patch，terminal 以同一 OS 用户运行仍可覆盖受保护路径，denylist 不是对抗恶意 agent 的沙箱[[29]](#ref-29)。
 
 凭据边界上，`execute_code` 与 `terminal` 从子进程剥离敏感环境变量；skill 声明的 `required_environment_variables` 在 skill 加载后自动透传；Hermes 基础设施密钥（provider API key、gateway token）不应加入 `env_passthrough`。与 Codex CLI/Claude Code 并用时，官方建议给 Hermes 独立登录并设 `auth.adopt_external_logins: false`（因 refresh token 单次使用轮换）[[29]](#ref-29)。
 
-### 22.5.4 入口身份与 DM pairing
+<a id="2254-入口身份与-dm-pairing"></a>
+
+### 23.5.4 入口身份与 DM pairing
 
 Gateway 授权顺序是：平台 allow-all → 平台 allowlist → DM pairing → 全局 allow-all → 默认拒绝；未配置任何 allowlist 且未设 allow-all 时**所有用户被拒绝**[[29]](#ref-29)。DM pairing 是身份优先于模型的落实：陌生用户收到 8 字符码，owner 用 `hermes pairing approve <platform> <code>`；码 1 小时过期、每用户 10 分钟 1 次请求、每平台最多 3 个待处理、5 次失败锁 1 小时[[29]](#ref-29)。Docker 下执行配对命令须带 `-u hermes`，否则 root 创建的文件 gateway 读不到、批准被静默忽略[[29]](#ref-29)。
 
 SECURITY.md 对外部面有一条硬规则：每个网络暴露适配器必须设 allowlist（未设置时不得派发工作、解决审批、回传输出）；session ID 只是路由句柄不是授权；授权集合内所有调用者同等可信，需要能力隔离则运行多个实例[[30]](#ref-30)。生产 gateway 官方给了一个 10 条清单：显式 allowlist、容器后端、限资源、`.env` 权限、启用 DM pairing、审计 command_allowlist、设 terminal.cwd、不以 root 运行、监控日志、定期 `hermes update`[[29]](#ref-29)。
 
-### 22.5.5 记忆与技能的使用
+<a id="2255-记忆与技能的使用"></a>
+
+### 23.5.5 记忆与技能的使用
 
 记忆分 `MEMORY.md`（2200 字符）与 `USER.md`（1375 字符），按字符而非 token 计；超限不自动压缩，返回错误并附 `current_entries`，建议用单次 `operations` 批处理（同时删除/缩短旧条目并添加新条目，限额只对最终结果检查）[[12]](#ref-12)。`memory.write_approval` 与 `skills.write_approval` 默认 false，表示**审批门关闭、允许直接写入**，不是“默认禁止学习”。设为 true 后，交互 CLI 前台 memory 写入要求确认，其他入口及后台 memory 写入暂存；skill 写入则不论来源均暂存待审。审批开关与完全禁用 memory 是不同设置。[[12]](#ref-12)
 
@@ -474,13 +558,17 @@ Hermes 的学习闭环把有用经验写进 memory 和 skills，使后续任务�
 
 审批设置必须覆盖后台路径。前台 memory 工具要求确认，并不自动证明后台反思写 memory/skills 也走同一门。应分别验证前台、后台、插件和直接文件写入；未验证路径按未受保护处理。安全责任仍由 OS、目录权限、受控工具和隔离执行环境共同承担，不能把学习循环中的一句约束当成 containment。[[30]](#ref-30)
 
-### 22.5.6 Cron 与委托
+<a id="2256-cron-与委托"></a>
+
+### 23.5.6 Cron 与委托
 
 Cron 的 agent 任务经 gateway admission + worker 执行（`run_canonical_job` 写 admission journal 后交给 session authority），`no_agent` 脚本模式在 import `run_agent` 之前短路；无头 `hermes cron tick` 在没有 gateway 拥有该 home 时拒绝派发，而不是自行拉起无人管理的守护进程[[23]](#ref-23)。cron 的 agent 任务 `skip_background_review=True`（不进入后台复盘闭环），默认禁 `messaging`/`clarify`/`cronjob` 工具集[[23]](#ref-23)。官方 cron 指南的立场是：每个周期发生都有交代——tick 先推进 `next_run_at` 再派发（至多一次语义），错过窗口的补跑规则写清[[23]](#ref-23)。
 
 委托方面，`delegate_task` 的模型可见参数有限（`tasks[]{goal, context, output_schema, images, group}`、`action`、`subagent_id`、`message`），`role` 被忽略、`goal` 是子 Agent 首条 user 消息[[14]](#ref-14)。子 Agent 默认禁用 `delegate_task/clarify/memory/send_message/cronjob_manage`，审批在 worker 线程里非交互解析（默认自动拒绝，`delegation.subagent_auto_approve: true` 才自动批准一次）[[14]](#ref-14)。需要“必须跨重启存活”的工作，官方文档明确：后台 `delegate_task` 是进程内的，重启会中断，应改用 cron job 或 Kanban[[14]](#ref-14)。
 
-### 22.5.7 常见问题诊断表
+<a id="2257-常见问题诊断表"></a>
+
+### 23.5.7 常见问题诊断表
 
 | 现象 | 常见原因 | 对策 | 依据 |
 | --- | --- | --- | --- |
@@ -503,7 +591,9 @@ Cron 的 agent 任务经 gateway admission + worker 执行（`run_canonical_job`
 
 无 provider 配置时的首启保护与 `hermes doctor` 也值得写进日常工作流：`hermes doctor` 对配置/依赖做诊断，退出码 0 表示没有未解决问题、1 表示至少还有一个（含 `--fix` 修不好的），因此可作健康门禁/CI 步骤；网关仍在运行时不要运行 `hermes doctor --fix`[[33]](#ref-33)。
 
-### 22.5.8 案例：给一个 Telegram 群挂一个受限助手
+<a id="2258-案例给一个-telegram-群挂一个受限助手"></a>
+
+### 23.5.8 案例：给一个 Telegram 群挂一个受限助手
 
 下面是一个教学构造的案例，未实测，只使用本章已核对过的入口与配置。目标：在 Telegram 群挂一个助手，只读文档、不执行危险命令、不写宿主文件。
 
@@ -518,7 +608,9 @@ Cron 的 agent 任务经 gateway admission + worker 执行（`run_canonical_job`
 
 案例从把默认从“个人受信运营者的全权限助手”收窄到“受限群助手”：OS 隔离是第一层，身份 allowlist 决定谁能触发，deny 规则决定哪些命令不能跑，写保护决定能碰哪些文件，记忆/技能的自动写入保持受控，审批开关不得沿用默认关闭，审计把这一切变成可复查的状态。
 
-## 22.6 调优手册：组件评估、学习案例与发布回滚
+<a id="226-调优手册组件评估学习案例与发布回滚"></a>
+
+## 23.6 调优手册：组件评估、学习案例与发布回滚
 
 Hermes 的上下文、模型、工具与学习机制有明确配置，但没有本章工作负载的实测基准。下面先用组件表和观测入口定位，再以受限助手学习案例给出具体改法，最后统一评测与发布。产品默认值不是推荐值；官方缓存节省比例和特定 Bench 得分也不能替代读者的总任务测量。
 
@@ -536,33 +628,47 @@ Hermes 的上下文、模型、工具与学习机制有明确配置，但没有�
 
 外部知识/记忆 provider 另有自己的权限和召回契约；不能把内建文件的审批开关说成所有插件的统一安全门。组件诊断方法复用[通用手册](../part3/06-agent-governance-optimization.md#component-tuning)，本章重点是跨会话学习的收益和污染代价。
 
-### 22.6.1 度量与观测
+<a id="2261-度量与观测"></a>
+
+### 23.6.1 度量与观测
 
 用量与成本的观测在会话行里：`sessions` 表有 `input/output/cache_read/cache_write/reasoning_tokens`、`estimated_cost_usd`、`actual_cost_usd`、`cost_status` 等列[[7]](#ref-7)。模型选择与 `/model`、`/usage`、`/logs`、`/dump`、`/insights`、`/prompt-size` 等命令提供入口（文档未给 `/cost` 命令）[[31]](#ref-31)。上下文拆解靠 `/context`（分 token 列出上下文与工具定义）。缓存可观测靠 usage 的 `cache_read_tokens/cache_write_tokens`，客户端构造缓存标记不证明服务端命中[[7]](#ref-7)。
 
-### 22.6.2 上下文压缩与预算
+<a id="2262-上下文压缩与预算"></a>
+
+### 23.6.2 上下文压缩与预算
 
 压缩旋钮集中在 `compression.*`：`threshold`（默认 0.50，小窗口抬到 0.75）、`protect_last_n` 20、`target_ratio` 0.20、`max_attempts` 3、`keep_recent_tokens` 20000，以及 Gateway 侧独立的 85% hygiene 阈值[[13]](#ref-13)。注入预算有三块：MEMORY 2200 / USER 1375 字符；项目 context 文件上限 20000 字符 floor、0.06×窗口×4 字符、500000 ceiling（头 70%/尾 20%）；技能索引无硬上限[[12]](#ref-12)。工具结果预算三层（单结果 100,000、每轮 200,000、预览 1,500 字符）并按窗口缩放[[18]](#ref-18)。
 
-### 22.6.3 提示缓存
+<a id="2263-提示缓存"></a>
+
+### 23.6.3 提示缓存
 
 缓存布局默认最多 4 个断点（静态 system 前缀 + system 末尾 + 最后 2 条消息）；`prompt_caching.cache_ttl` 默认 5 分钟，`auto` TTL 按会话来源在 1h/5m 间选[[4]](#ref-4)。换模型必然开启新缓存谱系，改 thinking/推理级别也可能失效。AGENTS.md 的贡献不变量值得使用者记住：每会话 prompt caching “神圣”——会话中途改历史、换 toolset、重载 memory、重建 system prompt 会破坏缓存前缀并增加成本，唯一例外是压缩；改 system prompt 状态的斜杠命令推迟到下个会话（`--now` 才立即）[[1]](#ref-1)。
 
-### 22.6.4 模型与 fallback
+<a id="2264-模型与-fallback"></a>
+
+### 23.6.4 模型与 fallback
 
 模型/provider 选择经 `resolve_runtime_provider` 梯子；fallback 用 `fallback_providers`（列表，每项需 provider+model），沿链前进，显式用户选择严格不回退；主 provider 冷却 60 秒 → 4 小时[[16]](#ref-16)。`fallback.min_switch_reset_seconds`（默认 0=关闭）让重置时间很短的限流主 provider 不切 fallback、由重试退避等过窗口[[16]](#ref-16)。子 Agent 的 fallback 用 `delegation.fallback_providers`（未固定的子 Agent 继承父链）[[14]](#ref-14)。
 
-### 22.6.5 工具集裁剪与委派成本
+<a id="2265-工具集裁剪与委派成本"></a>
+
+### 23.6.5 工具集裁剪与委派成本
 
 官方对“裁剪工具集节省多少 token”没有给数字，只给机制：`hermes tools` 启停平台 toolset、`tool_search` 按需加载工具描述、`code_mode` 让模型经单一入口调用工具[[31]](#ref-31)。AGENTS.md 的不变量是“每个模型工具每次 API 调用都会发送”，所以新增核心工具门槛高——这也是 22.5.5 里“能用 skill 就别用 tool”的 token 依据[[1]](#ref-1)。委派成本方面，`delegation.max_concurrent_children` 默认 10、`max_iterations` 250、`max_summary_chars` 24000；子 Agent 用更便宜的模型可经 profile 路由配置[[14]](#ref-14)。MoA 的 reference 并发上限 8，缓存键 `preset+SHA256(advisory view)+labels`[[14]](#ref-14)。
 
 子摘要还受父上下文剩余余量约束；超出部分落盘并提供 head/tail，不能把预览当成子任务全部证据。MoA 的多路输出也不等于独立外部观察。调优时同时检查合并遗漏、重复读取和完整成本，而非只统计主模型输出。[[14]](#ref-14)
 
-### 22.6.6 不应为省 Token 放弃的东西
+<a id="2266-不应为省-token-放弃的东西"></a>
+
+### 23.6.6 不应为省 Token 放弃的东西
 
 有几类开销不能省（本书建议）。命令审批：降低打断要靠容器后端、deny 规则和 allowlist，不能靠把 `approvals.mode` 改成 `off`——hardline 之外的地板是安全语义，不是性能。投递账本：`gateway.delivery_ledger: false` 关掉的代价是崩溃遗留回复从“补发”退化成“重新执行”，可能重复副作用。工具前持久化（persist-before-execute）：关掉它省一次写，但破坏“resume must see the executed block”的耐久性不变量。缓存保温可以关，逐动作的权限边界和恢复语义不能为省 token 而放宽。
 
-### 22.6.7 案例：错误经验怎样污染下一次诊断
+<a id="2267-案例错误经验怎样污染下一次诊断"></a>
+
+### 23.6.7 案例：错误经验怎样污染下一次诊断
 
 沿用受限群助手和 ALR。以下是教学 Bad Case：未核验的 E12 与旧 Runbook 同时进入上下文，助手推测“数据库连接池耗尽”；后台复盘把这句话保存成“订单延迟优先扩连接池”；下一次相似告警尚未取证，助手就照用。它不是一次回答措辞问题，而是证据、学习写入、触发与后续执行之间的级联错误。
 
@@ -613,7 +719,9 @@ H3 中 memory 和 skills 分开实验，再组合，避免无法知道哪条路�
 
 组合后的期望轨迹是：ALR 形成有限定报告→提出方法候选而非根因记忆→待审差异→正例与反例回归→批准具体版本→新会话核对加载→后续独立任务再取证。收益是复用方法，不能是记住答案、跳过当前取证或放开生产写入。
 
-### 22.6.8 统一评测、发布与回滚
+<a id="2268-统一评测发布与回滚"></a>
+
+### 23.6.8 统一评测、发布与回滚
 
 评测按**学习前、候选生成、批准后、新会话复用**四个时点留证。冻结主/辅助模型、规则、Skill、profile 状态、工具契约、数据快照、审批设置与评估器。除正常诊断，还要覆盖无答案、过期版本、不同用户、来源撤权、memory 满额、批准前目标变化和后台晚到写入。分组、四态分母、统计与 Gate 沿用[统一发布手册](../part3/06-agent-governance-optimization.md#tuning-release-runbook)。
 
@@ -646,7 +754,9 @@ H3 中 memory 和 skills 分开实验，再组合，避免无法知道哪条路�
 
 <a id="2268-版本敏感事实与验收边界"></a>
 
-### 22.6.9 版本敏感事实与验收边界
+<a id="2269-版本敏感事实与验收边界"></a>
+
+### 23.6.9 版本敏感事实与验收边界
 
 下面逐项绑定 `907e3224c432`；相关固定文件核验于 2026-10-24，未运行服务。目录条目数、模块行数只帮助定位，不作为能力或性能基准。
 

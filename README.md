@@ -6,7 +6,7 @@
 
 - [在线阅读](https://wxquare.github.io/ai-engineering/)
 - [书籍介绍](src/README.md)
-- [五部分、26 章与附录目录](src/SUMMARY.md)
+- [五部分、27 章与附录目录](src/SUMMARY.md)
 - [从零训练 LLM 配套实验](labs/llm-from-scratch/README.md)
 
 ## 本地开发
@@ -15,7 +15,7 @@
 
 ## 独立迁移
 
-本项目保留原书稿五部分、26 章和附录 A–D 的路径与内容。实验、图表、兼容锚点和来源清单随书迁移。src/ 中的所有文件保持迁移时的原始字节，章节中的历史仓库链接作为来源记录保留。原书介绍中的旧阅读地址仍可用，本 README 提供独立站地址。第 5 章原命令 cd books/ai-book/labs/llm-from-scratch 在独立仓对应 cd labs/llm-from-scratch。
+本项目维护五部分、27 章和附录 A–D。实验、图表、兼容锚点和来源清单随书迁移。正文在迁移基础上持续修订，章节中的历史仓库链接作为来源记录保留。原书介绍中的旧阅读地址仍可用，本 README 提供独立站地址。第 5 章原命令 cd books/ai-book/labs/llm-from-scratch 在独立仓对应 cd labs/llm-from-scratch。
 
 ## 自动发布
 

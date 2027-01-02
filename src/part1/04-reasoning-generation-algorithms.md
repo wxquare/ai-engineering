@@ -8,7 +8,7 @@
 
 本章的判断是：推理期扩展以时间、token 和验证成本交换复杂任务成功率；它提升的是候选答案质量，而不是替代事实来源、权限控制或 Serving 可靠性。后训练改变默认行为，推理期扩展决定当前任务如何使用计算，两者必须在任务可验证性和预算约束下协同选择。
 
-本章把“推理能力”和“推理服务”分开。采样、解码、CoT、Self-Consistency、Tree of Thoughts、推理期验证、test-time scaling 和 speculative decoding 属于算法层；RLVR 和验证器训练见[第 3 章 3.6 节](03-post-training-alignment.md#rlvr)，GPU 显存、KV cache 分页、continuous batching 和分布式 serving 见[第 10 章“推理服务与资源调度”](../part2/03-inference.md)。本章说明这些能力的接口，但不把训练方法或系统吞吐优化冒充推理期算法。
+本章把“推理能力”和“推理服务”分开。采样、解码、CoT、Self-Consistency、Tree of Thoughts、推理期验证、test-time scaling 和 speculative decoding 属于算法层；RLVR 和验证器训练见[第 3 章 3.6 节](03-post-training-alignment.md#rlvr)，GPU 显存、KV cache 分页、continuous batching 和分布式 serving 见[第 11 章“推理服务与资源调度”](../part2/03-inference.md)。本章说明这些能力的接口，但不把训练方法或系统吞吐优化冒充推理期算法。
 
 <a id="41-历史发展从一次生成到搜索式推理"></a>
 ## 4.1 从一次生成到推理期计算

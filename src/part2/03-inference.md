@@ -1,10 +1,14 @@
-# 第10章 推理服务：架构组成、领域模型与推理执行过程
+<a id="第10章-推理服务架构组成领域模型与推理执行过程"></a>
 
-> **版本与证据说明**：源码层面的描述以 vLLM 主干提交 `77d2790`（2026-11-03，晚于 v0.33.0rc3）为准，后续版本可能变化，版本差异集中在 10.10 节；容量与显存数字是可复算的教学推演，阈值和验收表是本书建议，不是实测结果。多模态、pooling、非 CUDA 平台只在必要处提及；SGLang、TensorRT-LLM 等对比对象依据其论文、官方文档与配置源码，不比较吞吐。
+# 第11章 推理服务：架构组成、领域模型与推理执行过程
+
+> **版本与证据说明**：源码层面的描述以 vLLM 主干提交 `77d2790`（2026-11-03，晚于 v0.33.0rc3）为准，后续版本可能变化，版本差异集中在 11.10 节；容量与显存数字是可复算的教学推演，阈值和验收表是本书建议，不是实测结果。多模态、pooling、非 CUDA 平台只在必要处提及；SGLang、TensorRT-LLM 等对比对象依据其论文、官方文档与配置源码，不比较吞吐。
 
 训练完成并不意味着模型已经可以被用户使用。训练输出是一个需要转换、装载、调度和观测的制品；在线推理则是一个同时面对突发流量、长尾上下文、流式连接、动态 batch、显存上限和版本发布的分布式服务。本章以开源推理引擎 vLLM 的 V1 架构为主线，按“架构组成 → 核心对象 → 启动过程 → 推理执行”的顺序，解释一条请求如何从 HTTP 进入、在 GPU 上被逐步计算、再以 token 流的形式返回，然后讨论 vLLM 留给平台的多租户钩子、可靠性语义与验收方法，最后与其他主流引擎做比较 [[1]](#ref-1)[[2]](#ref-2)。
 
-## 10.1 推理服务要解决的问题
+<a id="101-推理服务要解决的问题"></a>
+
+## 11.1 推理服务要解决的问题
 
 ### 从一次 forward 到生产级 serving
 
@@ -12,7 +16,7 @@
 
 ### 三个矛盾与 vLLM 的回答
 
-第8章 8.4 节已经介绍了 prefill 与 decode、continuous batching、PagedAttention、prefix cache 和 chunked prefill 的原理，以及 TTFT（首 token 延迟）、TPOT（每输出 token 延迟）和 goodput（满足 SLO 即服务等级目标的成功请求数除以墙钟时间）的定义，这里只看 vLLM 如何把这些原理落到代码里。推理服务的设计围绕三个矛盾展开：**显存**上，KV cache 随“并发 × 上下文长度”增长，而输出会有多长事先并不知道；**延迟**上，计算密集的 prefill 与带宽受限的 decode 混在同一 batch 中会互相干扰；**公平**上，交互请求关心尾延迟，离线任务关心吞吐，长请求和短请求争夺同一份 GPU。实现层面还有第四个约束：Python 调度与输入准备的 CPU 开销会拖慢小 batch 的 decode。如图 10-1 所示，vLLM 对每个矛盾和约束都给出了具体机制，同时把它解决不了的部分留给平台控制面。
+第8章 8.3–8.5 节建立了资源账本与 TTFT（首 token 延迟）、TPOT（首末输出 token 间的平均间隔）和 goodput（满足既定服务目标的成功请求数除以观测时长）的口径。本章进一步解释 prefill、decode、连续批处理与 KV 管理如何在 vLLM 中实现。推理服务的设计围绕三个矛盾展开：**显存**上，KV cache 随“并发 × 上下文长度”增长，而输出会有多长事先并不知道；**延迟**上，计算密集的 prefill 与带宽受限的 decode 混在同一 batch 中会互相干扰；**公平**上，交互请求关心尾延迟，离线任务关心吞吐，长请求和短请求争夺同一份 GPU。实现层面还有第四个约束：Python 调度与输入准备的 CPU 开销会拖慢小 batch 的 decode。如图 11-1 所示，vLLM 对每个矛盾和约束都给出了具体机制，同时把它解决不了的部分留给平台控制面。
 
 ```mermaid
 flowchart LR
@@ -40,7 +44,7 @@ flowchart LR
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-1 推理服务的矛盾与 vLLM 的对应机制：引擎负责单实例内的资源与调度，租户和预算问题交给平台*
+*图 11-1 推理服务的矛盾与 vLLM 的对应机制：引擎负责单实例内的资源与调度，租户和预算问题交给平台*
 
 推理服务在平台中通常与其他组件分层组合：网关负责鉴权、限流和协议，路由器负责模型版本、租户和区域，serving engine（本章的 vLLM）负责执行与 cache，模型仓库负责制品，Kubernetes 等调度器负责 GPU，观测系统负责指标、日志与 trace。组合的代价是接口和故障边界增多，所以请求清单、模型清单、错误码和状态事件必须事先约定，否则替换任意一个组件都会改变行为。推理平台要回答的交付问题也随之分散到各层：制品能否加载、容量能否满足 SLO、状态能否回收、调度是否公平、成本能否解释，本章重点回答其中属于引擎的部分。
 
@@ -65,7 +69,9 @@ vLLM V1 是一个以“每步 token 预算”为统一调度抽象、以分页 K
 
 > **与贯穿案例的对应**：ALR（本书 Agent 部分贯穿使用的业务诊断 Agent 案例）<!-- 作者待补：ALR 首次定义所在章节号 --> 运行在推理服务之上，但推理服务不理解它的业务语义。本章的请求与制品、运行观测、调度动作、流式状态和 SLO 验收，分别对应 ALR 的任务输入与资源版本、Evidence、受控动作、Run 状态和诊断交付；这些对应只用于帮助定位，本章机制的适用范围限于推理 Infra。
 
-## 10.2 分层架构与组件
+<a id="102-分层架构与组件"></a>
+
+## 11.2 分层架构与组件
 
 ### 为什么要分进程
 
@@ -81,7 +87,7 @@ worker 是否是独立进程取决于执行器后端。总并行规模大于 1 �
 
 **引擎层**的主体是 EngineCore 进程中的 busy loop：从输入队列取出新请求和中止请求，执行一步，把结果放进输出队列。两个 I/O 线程负责 ZMQ 收发与 msgpack 编解码，busy loop 本身不碰网络。一步包括：`Scheduler.schedule()` 产生执行计划 `SchedulerOutput`，交给执行器做前向，在 GPU 执行期间计算结构化输出的语法 bitmask，让 worker 采样，最后由 `Scheduler.update_from_output` 写回新 token、检查停止条件、释放结束请求的资源。**所有 KV block 的分配与回收决策都在 EngineCore 中做出**，worker 只按调度器给出的 block 编号读写显存，这是 vLLM 最重要的所有权边界。
 
-**执行层**有三个对象：`Executor` 运行在 EngineCore 进程中，负责启动和管理 worker，多进程时用共享内存消息队列向所有 worker 广播 RPC；`Worker` 负责设备初始化、分布式通信组和显存测量；`GPUModelRunner` 负责单卡执行，维护 worker 侧请求状态与 block table，准备输入张量和 attention 元数据，执行前向与采样。在 `77d2790` 中 GPUModelRunner 有两个实现：**Model Runner V2** 在特性支持时默认启用，否则回退到 V1 实现，也可以用环境变量 `VLLM_USE_V2_MODEL_RUNNER` 强制指定。V2 把持久状态与每步输入解耦，以异步执行为前提去掉 CPU 同步点，用 Triton kernel 在 GPU 上准备输入元数据，并显式管理 CUDA Graph [[7]](#ref-7)。两者对调度器暴露的接口相同，所以调度层的分析对两者都成立，10.5 节按 V2 描述执行路径。
+**执行层**有三个对象：`Executor` 运行在 EngineCore 进程中，负责启动和管理 worker，多进程时用共享内存消息队列向所有 worker 广播 RPC；`Worker` 负责设备初始化、分布式通信组和显存测量；`GPUModelRunner` 负责单卡执行，维护 worker 侧请求状态与 block table，准备输入张量和 attention 元数据，执行前向与采样。在 `77d2790` 中 GPUModelRunner 有两个实现：**Model Runner V2** 在特性支持时默认启用，否则回退到 V1 实现，也可以用环境变量 `VLLM_USE_V2_MODEL_RUNNER` 强制指定。V2 把持久状态与每步输入解耦，以异步执行为前提去掉 CPU 同步点，用 Triton kernel 在 GPU 上准备输入元数据，并显式管理 CUDA Graph [[7]](#ref-7)。两者对调度器暴露的接口相同，所以调度层的分析对两者都成立，11.5 节按 V2 描述执行路径。
 
 ```mermaid
 flowchart TB
@@ -110,9 +116,9 @@ flowchart TB
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-2 三层之间的信息流：请求向下流动，token 向上流动；stop string 是唯一由前端发起的反向控制*
+*图 11-2 三层之间的信息流：请求向下流动，token 向上流动；stop string 是唯一由前端发起的反向控制*
 
-如图 10-2 所示，EngineCore 向所有张量并行（TP）rank 广播同一份 `SchedulerOutput`，各 rank 执行相同的前向，但只有最后一个流水线（PP）stage 的 TP rank 0 回传 `ModelRunnerOutput`。
+如图 11-2 所示，EngineCore 向所有张量并行（TP）rank 广播同一份 `SchedulerOutput`，各 rank 执行相同的前向，但只有最后一个流水线（PP）stage 的 TP rank 0 回传 `ModelRunnerOutput`。
 
 ### 组件与分工
 
@@ -133,9 +139,9 @@ flowchart TB
 
 ### 显存与容量
 
-推理节点的显存由权重、KV cache、前向激活与临时张量、kernel 与 CUDA Graph 工作区、通信 buffer 组成。vLLM 用 `gpu_memory_utilization` 表达“本实例能用多少显存”，它是**单实例**上限，不感知同卡的其他进程。这个参数的默认值随版本变化：v0.11.0 为 0.9，v0.32.0 为 0.92；在 `77d2790` 中未设置时，启用 extensible KV cache 取 1.0，否则取 0.92（见 10.10 节）。KV cache 的大小不是直接配置的，而是“上限 − 权重 − 测得的峰值激活 − 其他非 KV 占用”的余数，按 block 大小折算成 block 数（见 10.4 节）；也可以用 `kv_cache_memory_bytes` 直接指定 KV 字节数，此时忽略 `gpu_memory_utilization`。
+推理节点的显存由权重、KV cache、前向激活与临时张量、kernel 与 CUDA Graph 工作区、通信 buffer 组成。vLLM 用 `gpu_memory_utilization` 表达“本实例能用多少显存”，它是**单实例**上限，不感知同卡的其他进程。这个参数的默认值随版本变化：v0.11.0 为 0.9，v0.32.0 为 0.92；在 `77d2790` 中未设置时，启用 extensible KV cache 取 1.0，否则取 0.92（见 11.10 节）。KV cache 的大小不是直接配置的，而是“上限 − 权重 − 测得的峰值激活 − 其他非 KV 占用”的余数，按 block 大小折算成 block 数（见 11.4 节）；也可以用 `kv_cache_memory_bytes` 直接指定 KV 字节数，此时忽略 `gpu_memory_utilization`。
 
-vLLM 把显存问题转化为 block 数问题：KV 池在启动时就已分配好（或地址已保留），运行时不再向 CUDA 申请 KV 显存，只在 `BlockPool` 里分配和回收 block。block 不够时调度器不会触发 OOM，而是**不接纳新请求**，或**抢占正在运行的请求**（见 10.5 节）。这是一种内建的准入，代价是抢占带来的重算而不是进程崩溃。租户并发、最大上下文和预算的准入仍要在网关做，因为引擎不知道租户和预算。
+vLLM 把显存问题转化为 block 数问题：KV 池在启动时就已分配好（或地址已保留），运行时不再向 CUDA 申请 KV 显存，只在 `BlockPool` 里分配和回收 block。block 不够时调度器不会触发 OOM，而是**不接纳新请求**，或**抢占正在运行的请求**（见 11.5 节）。这是一种内建的准入，代价是抢占带来的重算而不是进程崩溃。租户并发、最大上下文和预算的准入仍要在网关做，因为引擎不知道租户和预算。
 
 做容量初估时，设到达率为 \\(\lambda\\)，平均输入、输出 token 为 \\(P\\)、\\(D\\)，单 GPU 在给定负载下的 prefill、decode 有效吞吐为 \\(R_p\\)、\\(R_d\\)，利用率预算为 \\(u\\)。若两阶段共享同一串行计算预算，需要把工作相加；PD 分离时两池分别估算：
 
@@ -167,14 +173,14 @@ N_{\text{decode}} \ge \frac{\lambda D}{R_d\,u_d}
 
 ### 部署形态：TP、PP、DP、EP 与 PD 分离
 
-模型放得进单卡时，多副本最简单，故障也容易隔离；放不进时需要张量并行（TP）、流水线并行（PP）或专家并行（EP），各策略的原理与通信量见第9章 9.3 节。vLLM 在初始化分布式环境时按 DP × PP × PCP × TP 的布局为每个 rank 建立 TP、DCP、PCP、PP、DP、EP 等通信组，其中 DCP（decode context parallel）和 PCP（prefill context parallel）分别在 decode 和 prefill 阶段沿序列维度切分上下文与 KV。
+模型放得进单卡时，多副本最简单，故障也容易隔离；放不进时需要张量并行（TP）、流水线并行（PP）或专家并行（EP），各策略的原理与通信量见第10章 10.3 节。vLLM 在初始化分布式环境时按 DP × PP × PCP × TP 的布局为每个 rank 建立 TP、DCP、PCP、PP、DP、EP 等通信组，其中 DCP（decode context parallel）和 PCP（prefill context parallel）分别在 decode 和 prefill 阶段沿序列维度切分上下文与 KV。
 
 - **TP**：列切分的层不需要通信，行切分的层在输出上做 all-reduce，每个 Transformer 层大约两次。TP 适合同机高速互联；跨节点 TP 在低并发 decode 中会把通信延迟暴露在每个 token 上 [[10]](#ref-10)。
 - **PP**：层被切成多个 stage，stage 之间传递中间张量；EngineCore 用 batch queue 让多个 batch 同时在途以填满流水线。
 - **DP**：每个 DP rank 是一个独立的 EngineCore，有自己的调度器和 KV。非 MoE 模型的 DP rank 等同于多个副本，前端在内部负载均衡模式下按在途请求数和等待、运行请求数为引擎打分来分配请求。
 - **EP**（MoE）：attention 按 DP 并行，专家分布在 DP × TP 组成的 EP 组上，token 通过 all-to-all 路由到专家。每层都要跨 DP rank 交换，所以所有 DP rank 必须同步步进，空闲 rank 执行 dummy batch，由 DP coordinator 协调。vLLM 还提供 DBO（Dual Batch Overlap），用两个微批重叠 MoE 的通信与计算。
 
-**PD 分离**把 prefill 与 decode 放到不同实例，代价是 KV 传输、请求协调、故障重试和网络容量 [[6]](#ref-6)。vLLM 用 **KV connector** 抽象实现 PD 分离和 KV offload，接口分为调度器侧（有多少 token 可从外部加载、分配 block 后更新状态、请求结束时是否推迟释放）和 worker 侧（前向前后加载或保存 KV），注册的实现包括 NIXL、Mooncake、LMCache 和 CPU offload 等，执行细节见 10.5 节。另一种解耦是 MoE 的 attention 与 FFN 分离（AF 解耦），如 MegaScale-Infer 让 attention 节点与 expert 节点之间做 M2N（M 个发送端对 N 个接收端）通信 [[11]](#ref-11)，它改变的是每层模块的放置，不在本章主线内。图 10-3 对比了三种典型形态。
+**PD 分离**把 prefill 与 decode 放到不同实例，代价是 KV 传输、请求协调、故障重试和网络容量 [[6]](#ref-6)。vLLM 用 **KV connector** 抽象实现 PD 分离和 KV offload，接口分为调度器侧（有多少 token 可从外部加载、分配 block 后更新状态、请求结束时是否推迟释放）和 worker 侧（前向前后加载或保存 KV），注册的实现包括 NIXL、Mooncake、LMCache 和 CPU offload 等，执行细节见 11.5 节。另一种解耦是 MoE 的 attention 与 FFN 分离（AF 解耦），如 MegaScale-Infer 让 attention 节点与 expert 节点之间做 M2N（M 个发送端对 N 个接收端）通信 [[11]](#ref-11)，它改变的是每层模块的放置，不在本章主线内。图 11-3 对比了三种典型形态。
 
 ```mermaid
 flowchart TB
@@ -201,15 +207,17 @@ flowchart TB
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-3 三种典型部署形态：TP 在实例内切分模型，DP 与 EP 横向扩展引擎，PD 分离把两个阶段放到不同实例*
+*图 11-3 三种典型部署形态：TP 在实例内切分模型，DP 与 EP 横向扩展引擎，PD 分离把两个阶段放到不同实例*
 
 并行度越大不一定越快，必须结合拓扑、batch、序列长度和通信占比测量。故障域也随之变化：同一 TP group 中一张卡故障，整个 group 都不可用，发布和容量控制应以逻辑副本为单位。
 
-## 10.3 KV cache 与领域对象
+<a id="103-kv-cache-与领域对象"></a>
+
+## 11.3 KV cache 与领域对象
 
 ### 对象链：契约、状态与资源
 
-一条请求在 vLLM 中会依次变成多种对象，每种对象只活在一个进程里。按时间顺序串起来，就是推理服务领域模型的主线，如图 10-4 所示。
+一条请求在 vLLM 中会依次变成多种对象，每种对象只活在一个进程里。按时间顺序串起来，就是推理服务领域模型的主线，如图 11-4 所示。
 
 ```mermaid
 flowchart LR
@@ -226,11 +234,11 @@ flowchart LR
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-4 对象链：请求向下变换、结果向上变换；`Request` 是唯一跨越整个生命周期的调度对象*
+*图 11-4 对象链：请求向下变换、结果向上变换；`Request` 是唯一跨越整个生命周期的调度对象*
 
 这些对象可以分成三类。**契约对象**回答“要做什么、按什么规则做”，如 `VllmConfig`、`SamplingParams`、`EngineCoreRequest`、`SchedulerOutput`，创建后基本不变；**状态对象**回答“做到哪一步了”，如 `Request`、worker 侧请求状态和前端的 `RequestState`，每步变化；**资源对象**回答“占用了什么”，如 `KVCacheBlock`、`BlockPool` 和 KV 张量，有引用计数，必须回收。三类对象出错的表现不同：契约错表现为行为与预期不符（例如模板不一致导致输出变化），状态错表现为卡住或重复（例如请求永远不结束），资源错表现为泄漏或越界（例如空闲 block 数持续下降）。区分它们是排障的第一步。
 
-模型制品同样是契约对象。`config.json` 决定模型结构和 KV 规格，`generation_config.json` 提供采样默认值，tokenizer 配置中的 chat template 决定 prompt 如何渲染，所以**改动模型目录中的任何一个文件都可能改变线上行为**，而 vLLM 不会告诉你哪个文件变了。制品的版本、hash 与兼容矩阵由发布系统管理（见第12章 12.3 节），vLLM 只消费经过校验的目录。
+模型制品同样是契约对象。`config.json` 决定模型结构和 KV 规格，`generation_config.json` 提供采样默认值，tokenizer 配置中的 chat template 决定 prompt 如何渲染，所以**改动模型目录中的任何一个文件都可能改变线上行为**，而 vLLM 不会告诉你哪个文件变了。制品的版本、hash 与兼容矩阵由发布系统管理（见第13章 13.3 节），vLLM 只消费经过校验的目录。
 
 ### 请求对象与 token 追赶模型
 
@@ -254,11 +262,11 @@ flowchart LR
 
 ### KV 规格、block 与 BlockPool
 
-KV 是可以从输入重算出来的中间状态，抢占时直接丢弃，重启后也不恢复，与业务层的“对话记忆”无关。每层 KV 的形状由 `KVCacheSpec` 描述：block 大小、KV head 数、head 维度和 dtype，子类对应全注意力、MLA（多头潜在注意力）、滑动窗口、Mamba 等层，每个子类给出一个 block 在该层占多少字节。启动时 EngineCore 把规格相同的层分到同一个 KV cache group，同一 group 的所有层共享一张 block table，一个 block 编号在每一层都对应一段显存。以 Qwen3-8B 为例，36 层全是全注意力，只有一个 group；每层每 token 的 KV 是 4096 字节，一个 16 token 的 block 在一层占 64 KiB，36 层合计 2.25 MiB，与 10.2 节的账本一致。
+KV 是可以从输入重算出来的中间状态，抢占时直接丢弃，重启后也不恢复，与业务层的“对话记忆”无关。每层 KV 的形状由 `KVCacheSpec` 描述：block 大小、KV head 数、head 维度和 dtype，子类对应全注意力、MLA（多头潜在注意力）、滑动窗口、Mamba 等层，每个子类给出一个 block 在该层占多少字节。启动时 EngineCore 把规格相同的层分到同一个 KV cache group，同一 group 的所有层共享一张 block table，一个 block 编号在每一层都对应一段显存。以 Qwen3-8B 为例，36 层全是全注意力，只有一个 group；每层每 token 的 KV 是 4096 字节，一个 16 token 的 block 在一层占 64 KiB，36 层合计 2.25 MiB，与 11.2 节的账本一致。
 
 `KVCacheBlock` 是 block 的元数据对象，只记录编号、引用计数、块哈希（仅在被缓存时设置）以及在空闲队列中的前后指针。`BlockPool` 在启动时为每个编号创建一个对象，并持有空闲队列（支持 O(1) 从中间移除的双向链表）和哈希到 block 的映射。为了让 block table 保持只追加，vLLM 不对重复的缓存 block 去重，同一哈希可能对应多个 block。编号 0 的 null block 用来填充滑动窗口中已跳过的位置，不参与引用计数和缓存。
 
-block 没有显式的状态枚举，但可以从引用计数和哈希推出四种状态：使用中且私有（引用计数为 1、无哈希，正在被写入的最后一个未满 block）；使用中且已缓存（满 block，可能被多个请求共享，只读）；空闲但可命中（引用计数为 0、有哈希，在空闲队列中，被复用前仍可被 prefix 命中）；空闲且干净（引用计数为 0、无哈希，优先被复用）。只有非 null、引用计数为 1 且没有哈希的 block 才可写。经典 PagedAttention 需要 copy-on-write，而 vLLM V1 只共享满 block、新 token 总写入请求自己的新 block，普通模型不需要 CoW；只有混合模型开启细粒度 prefix 命中、命中结束在缓存 block 中间时，才复制一份给请求私有。图 10-5 给出这些资源对象的关系。
+block 没有显式的状态枚举，但可以从引用计数和哈希推出四种状态：使用中且私有（引用计数为 1、无哈希，正在被写入的最后一个未满 block）；使用中且已缓存（满 block，可能被多个请求共享，只读）；空闲但可命中（引用计数为 0、有哈希，在空闲队列中，被复用前仍可被 prefix 命中）；空闲且干净（引用计数为 0、无哈希，优先被复用）。只有非 null、引用计数为 1 且没有哈希的 block 才可写。经典 PagedAttention 需要 copy-on-write，而 vLLM V1 只共享满 block、新 token 总写入请求自己的新 block，普通模型不需要 CoW；只有混合模型开启细粒度 prefix 命中、命中结束在缓存 block 中间时，才复制一份给请求私有。图 11-5 给出这些资源对象的关系。
 
 ```mermaid
 classDiagram
@@ -310,7 +318,7 @@ classDiagram
     SingleTypeKVCacheManager --> KVCacheGroupSpec
 ```
 
-*图 10-5 资源对象：每个 KV cache group 一个单类型管理器，所有 group 共享一个 BlockPool*
+*图 11-5 资源对象：每个 KV cache group 一个单类型管理器，所有 group 共享一个 BlockPool*
 
 ### Prefix cache：块哈希、命中与驱逐
 
@@ -333,7 +341,7 @@ vLLM 的 APC 只属于第二层，收益集中在 prefill，不能据此承诺 d
 
 ### 请求状态机
 
-`RequestStatus` 是一个整数枚举，排在 `PREEMPTED` 之后的都算结束状态。等待类状态包括 `WAITING`、`WAITING_FOR_STRUCTURED_OUTPUT_GRAMMAR`（结构化输出的语法正在异步编译）、`WAITING_FOR_REMOTE_KVS`（正在从 PD 分离的 prefill 端或外部 cache 加载 KV）和 `WAITING_FOR_STREAMING_REQ`（可续写会话的一轮结束，等待下一段输入）；结束状态包括 `FINISHED_STOPPED`、`FINISHED_LENGTH_CAPPED`、`FINISHED_ABORTED`、`FINISHED_IGNORED`（prompt 超过长度上限，对外映射为 length）、`FINISHED_ERROR` 和 `FINISHED_REPETITION`。这组状态名依赖版本，v0.11.0 中语法等待状态叫 `WAITING_FOR_FSM`，也没有 ERROR、REPETITION 和流式续写状态（见 10.10 节）。主要迁移如图 10-6 所示。
+`RequestStatus` 是一个整数枚举，排在 `PREEMPTED` 之后的都算结束状态。等待类状态包括 `WAITING`、`WAITING_FOR_STRUCTURED_OUTPUT_GRAMMAR`（结构化输出的语法正在异步编译）、`WAITING_FOR_REMOTE_KVS`（正在从 PD 分离的 prefill 端或外部 cache 加载 KV）和 `WAITING_FOR_STREAMING_REQ`（可续写会话的一轮结束，等待下一段输入）；结束状态包括 `FINISHED_STOPPED`、`FINISHED_LENGTH_CAPPED`、`FINISHED_ABORTED`、`FINISHED_IGNORED`（prompt 超过长度上限，对外映射为 length）、`FINISHED_ERROR` 和 `FINISHED_REPETITION`。这组状态名依赖版本，v0.11.0 中语法等待状态叫 `WAITING_FOR_FSM`，也没有 ERROR、REPETITION 和流式续写状态（见 11.10 节）。主要迁移如图 11-6 所示。
 
 ```mermaid
 stateDiagram-v2
@@ -359,7 +367,7 @@ stateDiagram-v2
     FINISHED_REPETITION --> [*]
 ```
 
-*图 10-6 计算轴状态机（WAITING_FOR_GRAMMAR 即 WAITING_FOR_STRUCTURED_OUTPUT_GRAMMAR；省略了流式续写与 FINISHED_IGNORED）*
+*图 11-6 计算轴状态机（WAITING_FOR_GRAMMAR 即 WAITING_FOR_STRUCTURED_OUTPUT_GRAMMAR；省略了流式续写与 FINISHED_IGNORED）*
 
 迁移是幂等的：对已经结束的请求再次中止不会改变它的结束原因，已结束请求在途步骤的输出会被跳过。计算状态之外还有一条交付轴：连接中、STREAMING、已断开。STREAMING 与 RUNNING 可以同时成立，交付轴不在引擎中，而在 API server 与客户端之间。两轴叠加时，最危险的是“客户端已断开而请求仍在 RUNNING”：如果断开没有被及时感知（例如中间代理缓冲了连接），引擎会继续为没人接收的请求生成 token 并占用 KV。平台应监控断开时仍在运行的请求数和从断开到 abort 的延迟。
 
@@ -388,13 +396,15 @@ worker 侧用 block table 计算每个 token 的写入位置：
 
 其中 \\(r\\) 是请求所在行，\\(p\\) 是 token 位置，\\(B\\) 是 block 大小。一致性依赖两条规则：block table 只追加，worker 才能增量更新；释放与复用之间必须隔一个安全点，请求结束后它的 ID 随下一步 `SchedulerOutput.finished_req_ids` 通知 worker，异步调度下调度器还要等在途步骤结束才真正释放 block。Model Runner V2 还把 CPU 侧对 block table 的修改先暂存，在每步开始时统一应用到 GPU，避免 CPU 修改与 GPU 读取并发冲突 [[7]](#ref-7)。
 
-## 10.4 启动过程
+<a id="104-启动过程"></a>
+
+## 11.4 启动过程
 
 ### 启动顺序与进程拓扑
 
 `vllm serve` 先把命令行参数解析成引擎参数，再由 `create_engine_config` 组织成一棵配置树 `VllmConfig`，其下有 `ModelConfig`、`CacheConfig`、`SchedulerConfig`、`ParallelConfig`、`CompilationConfig` 等子配置。这一步不只是搬运参数，很多默认值在这里按环境推导：OpenAI 兼容服务的 `max_num_seqs` 和 `max_num_batched_tokens` 随显卡显存变化（显存不小于 160 GiB 时为 1024 和 16384，不小于 70 GiB 且不是 A100 时为 1024 和 8192，其余为 256 和 2048）；执行器后端在总并行规模大于 1 时取多进程，等于 1 时取进程内。很多字段的默认值是 `None`，到启动过程中才解析，所以读配置文件不足以知道实际生效值，要看启动日志或 `/metrics` 中的配置信息指标。
 
-单 API server 形态的启动顺序如图 10-7 所示。API 进程先**绑定 HTTP 端口**（此时只 bind、不处理请求），再构造 `AsyncLLM`：依次创建 Renderer、`InputProcessor`、`OutputProcessor`，最后创建引擎客户端。客户端绑定用于收发请求的 ZMQ socket 和握手 socket，拉起 EngineCore 子进程并**阻塞到它就绪**。EngineCore 中的执行器按后端决定是否创建 worker 进程：`MultiprocExecutor` 建立共享内存广播队列，为每个 rank 启动一个 worker 进程并等待它们报告就绪；`UniProcExecutor` 直接在本进程内创建 worker。worker 加载权重后，EngineCore 依次完成显存探测、KV 定容、编译和图捕获，创建调度器，最后把就绪信息发回前端。前端收到后才构建应用、开始服务 HTTP。
+单 API server 形态的启动顺序如图 11-7 所示。API 进程先**绑定 HTTP 端口**（此时只 bind、不处理请求），再构造 `AsyncLLM`：依次创建 Renderer、`InputProcessor`、`OutputProcessor`，最后创建引擎客户端。客户端绑定用于收发请求的 ZMQ socket 和握手 socket，拉起 EngineCore 子进程并**阻塞到它就绪**。EngineCore 中的执行器按后端决定是否创建 worker 进程：`MultiprocExecutor` 建立共享内存广播队列，为每个 rank 启动一个 worker 进程并等待它们报告就绪；`UniProcExecutor` 直接在本进程内创建 worker。worker 加载权重后，EngineCore 依次完成显存探测、KV 定容、编译和图捕获，创建调度器，最后把就绪信息发回前端。前端收到后才构建应用、开始服务 HTTP。
 
 ```mermaid
 sequenceDiagram
@@ -422,7 +432,7 @@ sequenceDiagram
     EC->>EC: 进入 busy loop
 ```
 
-*图 10-7 启动时序（单 API server、TP=2、多进程后端）：先 bind 端口和 socket，再拉起引擎；显存探测与编译在引擎内完成，就绪信息最后回传前端。TP=1 时 worker 的步骤都在 EngineCore 进程内执行*
+*图 11-7 启动时序（单 API server、TP=2、多进程后端）：先 bind 端口和 socket，再拉起引擎；显存探测与编译在引擎内完成，就绪信息最后回传前端。TP=1 时 worker 的步骤都在 EngineCore 进程内执行*
 
 **同一份配置在两个进程里各自演化。** KV block 总数、自动缩小后的 `max_model_len`、实际 block 大小等值只有在引擎完成显存探测后才能确定，引擎在就绪响应中把它们发回前端写回自己的配置，所以前端日志里的 KV 容量要等引擎就绪后才出现。
 
@@ -444,7 +454,7 @@ M_{\text{KV}} = M_{\text{requested}} - M_{\text{non-KV}} - M_{\text{cudagraph}}
 
 其中非 KV 部分包括权重、profile 测得的激活峰值和启动前已有的非 torch 占用。EngineCore 收齐各 worker 的结果后按最小值对齐（调度器只有一份 block 账本），折算成 block 数；若显存装不下一条 `max_model_len` 长度的序列，可能自动缩小 `max_model_len`。block 大小默认 16，未显式指定时可被平台按 attention backend 的偏好调整；混合多种层的模型有多个 KV cache group，调度器的 block 大小取参与 prefix caching 的 group 中最小者。
 
-接下来分配 KV 张量，`77d2790` 中有两种行为，如图 10-8 所示。**预先分配**是传统路径：按算出的 block 数一次性分配全部 KV 显存，再进入编译和图捕获，KV 的大小依赖 profile 阶段对 CUDA Graph 占用的**估算**。**延后提交**即 extensible KV cache，在 CUDA 和 ROCm 上配合 Model Runner V2 时默认启用：这一步只用设备虚拟内存保留地址范围，等编译和图捕获完成后，各 worker 实测剩余空闲显存并折算成 block 数，EngineCore 取所有 rank 的最小值，再让 worker 提交物理页。实现中还在实测峰值之外保留至少 1 GiB（ROCm 为 2 GiB）并随模型工作集放大的余量，源码注释记录了 GB200 上 8B 模型首个 prefill 需要比已分配峰值多 25% 以上空间的观测，可见 profile 峰值不是可以直接相减的精确值。延后提交解决的是“估算不准”，过去只能靠保守的 `gpu_memory_utilization` 吸收偏差；它依赖驱动的虚拟内存管理能力，与部分 KV connector 不兼容，在显式指定 KV 字节数或 block 数、未使用 V2 runner 时不启用。截至 v0.33.0rc3，这一机制尚未进入发布版。
+接下来分配 KV 张量，`77d2790` 中有两种行为，如图 11-8 所示。**预先分配**是传统路径：按算出的 block 数一次性分配全部 KV 显存，再进入编译和图捕获，KV 的大小依赖 profile 阶段对 CUDA Graph 占用的**估算**。**延后提交**即 extensible KV cache，在 CUDA 和 ROCm 上配合 Model Runner V2 时默认启用：这一步只用设备虚拟内存保留地址范围，等编译和图捕获完成后，各 worker 实测剩余空闲显存并折算成 block 数，EngineCore 取所有 rank 的最小值，再让 worker 提交物理页。实现中还在实测峰值之外保留至少 1 GiB（ROCm 为 2 GiB）并随模型工作集放大的余量，源码注释记录了 GB200 上 8B 模型首个 prefill 需要比已分配峰值多 25% 以上空间的观测，可见 profile 峰值不是可以直接相减的精确值。延后提交解决的是“估算不准”，过去只能靠保守的 `gpu_memory_utilization` 吸收偏差；它依赖驱动的虚拟内存管理能力，与部分 KV connector 不兼容，在显式指定 KV 字节数或 block 数、未使用 V2 runner 时不启用。截至 v0.33.0rc3，这一机制尚未进入发布版。
 
 ```mermaid
 flowchart TD
@@ -467,7 +477,7 @@ flowchart TD
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-8 显存初始化：KV 的大小是“允许用量减去其他一切”之后的余数，extensible 模式把这个减法推迟到图捕获之后*
+*图 11-8 显存初始化：KV 的大小是“允许用量减去其他一切”之后的余数，extensible 模式把这个减法推迟到图捕获之后*
 
 ### 编译、预热与就绪
 
@@ -481,7 +491,7 @@ vLLM 用两层手段降低每步的 CPU 开销。torch.compile 把模型前向�
 |:---|:---|:---|
 | startup | 轮询 `/health`，给足加载与编译时间 | 启动期间 HTTP 尚未开始服务，大模型可能要十几分钟 |
 | readiness | `/health` 返回 200 后，再发一个最小推理请求 | `/health` 只说明引擎没死，不说明能在 SLO 内响应 |
-| liveness | `/health` | 引擎死亡后返回 503，前端 watchdog 也会让进程退出（见 10.7 节） |
+| liveness | `/health` | 引擎死亡后返回 503，前端 watchdog 也会让进程退出（见 11.7 节） |
 
 平台把实例状态映射为 DOWNLOADING（拉取制品）、LOADING（初始化设备与加载权重）、WARMING（profile、KV 分配、编译与预热请求）、READY、DRAINING、UNHEALTHY 和 TERMINATED，只有 READY 接流量，并把模型 hash、vLLM 版本、GPU 型号、启动耗时和**最终 KV block 数**写入注册表，因为同一模型在不同显卡、不同版本甚至不同启动之间的 block 数都可能不同。
 
@@ -491,13 +501,15 @@ API 进程收到 SIGINT 或 SIGTERM 后调用引擎的 shutdown，EngineCore 根
 
 启动失败按位置分类：参数校验失败在 API 进程内立即报错；引擎进程在初始化中途退出时，前端监视到进程消失并报告引擎初始化失败；引擎等待握手、前端等待引擎就绪各有超时（后者由 `VLLM_ENGINE_READY_TIMEOUT_S` 控制，默认 600 秒）。常见根因包括显存放不下权重、KV 预算放不下一条最大长度序列、NCCL 初始化失败和编译失败，平台应分别记录，而不是统一视为容器启动失败后无限重启。
 
-sleep mode 允许不退出进程而释放显存：`sleep` 按 `weights` 和 `kv_cache` 两个标签释放或卸载对应内存池，`wake_up` 再恢复。它的典型用途是 RL 训练中推理与训练轮流使用同一组 GPU，以及在同卡上切换模型。sleep 和 `/reset_prefix_cache` 等接口只在设置 `VLLM_SERVER_DEV_MODE` 时注册，生产上应由平台代理并做权限控制。换 vLLM 版本或模型版本不应依赖 sleep mode，而应让新实例完整走完本节的启动和预热流程，再按第12章 12.3 节的灰度流程接入流量。
+sleep mode 允许不退出进程而释放显存：`sleep` 按 `weights` 和 `kv_cache` 两个标签释放或卸载对应内存池，`wake_up` 再恢复。它的典型用途是 RL 训练中推理与训练轮流使用同一组 GPU，以及在同卡上切换模型。sleep 和 `/reset_prefix_cache` 等接口只在设置 `VLLM_SERVER_DEV_MODE` 时注册，生产上应由平台代理并做权限控制。换 vLLM 版本或模型版本不应依赖 sleep mode，而应让新实例完整走完本节的启动和预热流程，再按第13章 13.3 节的灰度流程接入流量。
 
-## 10.5 推理执行与调度
+<a id="105-推理执行与调度"></a>
+
+## 11.5 推理执行与调度
 
 ### 一次请求的全过程与时间口径
 
-以一个流式 `/v1/chat/completions` 请求为例（单 API server、默认配置），处理过程如图 10-9 所示。API server 收到请求，检查引擎存活与实例准入，渲染 chat template 并 tokenize，构造采样参数后调用 `AsyncLLM.generate`；`InputProcessor` 生成 `EngineCoreRequest`，`OutputProcessor` 为它建立 `RequestState`，客户端经 ZMQ 发给引擎。EngineCore 的输入线程构造 `Request` 并计算块哈希，调度器把它放入等待队列。此后每一步，调度器决定它算多少 token，worker 执行前向并采样，调度器写回新 token、检查停止条件，前端增量 detokenize 并通过 SSE 发给客户端。对这个请求而言，第一次被调度的步骤是 prefill（prompt 超过预算时只算一部分），之后每一步都是 decode；遇到停止条件时调度器释放 KV block，前端发送最后的 `finish_reason`、usage 和 `[DONE]`。
+以一个流式 `/v1/chat/completions` 请求为例（单 API server、默认配置），处理过程如图 11-9 所示。API server 收到请求，检查引擎存活与实例准入，渲染 chat template 并 tokenize，构造采样参数后调用 `AsyncLLM.generate`；`InputProcessor` 生成 `EngineCoreRequest`，`OutputProcessor` 为它建立 `RequestState`，客户端经 ZMQ 发给引擎。EngineCore 的输入线程构造 `Request` 并计算块哈希，调度器把它放入等待队列。此后每一步，调度器决定它算多少 token，worker 执行前向并采样，调度器写回新 token、检查停止条件，前端增量 detokenize 并通过 SSE 发给客户端。对这个请求而言，第一次被调度的步骤是 prefill（prompt 超过预算时只算一部分），之后每一步都是 decode；遇到停止条件时调度器释放 KV block，前端发送最后的 `finish_reason`、usage 和 `[DONE]`。
 
 ```mermaid
 sequenceDiagram
@@ -533,7 +545,7 @@ sequenceDiagram
     API-->>C: finish_reason、usage、[DONE]
 ```
 
-*图 10-9 一次流式请求的端到端时序：循环体是一次 engine step，对这个请求而言第一次是 prefill，之后是 decode*
+*图 11-9 一次流式请求的端到端时序：循环体是一次 engine step，对这个请求而言第一次是 prefill，之后是 decode*
 
 指标必须绑定到对象与时间点上才有意义。vLLM 引擎只记录事件和单调时钟时间戳，时间差在前端计算，因为不同进程的单调时钟不可比较。各时间点与派生指标如下：
 
@@ -556,7 +568,7 @@ sequenceDiagram
 
 vLLM 的 TTFT 指标覆盖中间四段。第三，生成 token 数不超过 1 时 TPOT 不适用，不能记为 0；一次输出可能包含多个 token（投机解码或 `stream_interval` 大于 1），不能把事件数当 token 数。报告时应按输入长度、输出长度、并发、cache 命中和租户分桶。
 
-请求进入引擎前有三道检查。**引擎存活**：引擎已死则立即返回 503。**实例准入**：`check_admission` 是较新版本的前端准入控制，多个 API 进程通过共享内存交换未完成请求数和待 prefill 的 token 数（单写者槽位，见 10.3 节），配置了 `max_num_queued_reqs` 或 `max_num_queued_tokens` 且超限时返回 503 并计入准入拒绝指标；它发生在流式响应开始之前，所以过载时仍能返回正确的状态码，但 token 计数是保守的，没有扣除已完成的 prefill 片段和 prefix 命中。**参数校验**：`InputProcessor` 检查采样参数、LoRA 和 prompt 长度，prompt 恰好等于 `max_model_len` 的生成请求也会被拒绝，因为没有空间生成任何 token；`max_tokens` 未设置时取 `max_model_len` 减 prompt 长度。`n > 1` 的请求在前端展开为 n 个独立子请求（设置了 seed 时依次加 1），引擎看到的是 n 个请求，它们的 prompt 通过 prefix cache 共享 KV。tokenize 结果必须与计费、准入、KV 估算一致，网关若用不同版本的模板或 tokenizer 自行计数，就会出现“网关认为能放下、引擎拒绝”或账单与 usage 不符，建议以 vLLM 返回的 usage 为准。
+请求进入引擎前有三道检查。**引擎存活**：引擎已死则立即返回 503。**实例准入**：`check_admission` 是较新版本的前端准入控制，多个 API 进程通过共享内存交换未完成请求数和待 prefill 的 token 数（单写者槽位，见 11.3 节），配置了 `max_num_queued_reqs` 或 `max_num_queued_tokens` 且超限时返回 503 并计入准入拒绝指标；它发生在流式响应开始之前，所以过载时仍能返回正确的状态码，但 token 计数是保守的，没有扣除已完成的 prefill 片段和 prefix 命中。**参数校验**：`InputProcessor` 检查采样参数、LoRA 和 prompt 长度，prompt 恰好等于 `max_model_len` 的生成请求也会被拒绝，因为没有空间生成任何 token；`max_tokens` 未设置时取 `max_model_len` 减 prompt 长度。`n > 1` 的请求在前端展开为 n 个独立子请求（设置了 seed 时依次加 1），引擎看到的是 n 个请求，它们的 prompt 通过 prefix cache 共享 KV。tokenize 结果必须与计费、准入、KV 估算一致，网关若用不同版本的模板或 tokenizer 自行计数，就会出现“网关认为能放下、引擎拒绝”或账单与 usage 不符，建议以 vLLM 返回的 usage 为准。
 
 ### 调度一步：token 预算与先 running 后 waiting
 
@@ -568,7 +580,7 @@ n_{\text{new}}=\min\bigl(T_{\text{spec}}+T_{\text{placeholder}}-T_{\text{compute
 
 其中 \\(T_{\text{spec}}\\) 是 `num_tokens_with_spec`，\\(T_{\text{placeholder}}\\) 是异步调度的占位数，\\(T_{\text{computed}}\\) 是已计算 token 数，\\(\theta_{\text{long}}\\) 是 `long_prefill_token_threshold`，\\(B_{\text{left}}\\) 是剩余预算，另外还受 `max_model_len` 和多模态 encoder 预算约束。一个 prompt 长 3000 的新请求在预算 2048 时被截成 2048，剩下的下一步再算，这就是 chunked prefill；一个 decode 请求的 \\(n_{\text{new}}\\) 为 1（或 1 加 draft 数）。同一步里 decode 请求和 prefill 片段拼成一个混合 batch。
 
-一次 `schedule()` 的决策流程如图 10-10 所示。先按 `running` 列表顺序调度运行中的请求：计算并截断 \\(n_{\text{new}}\\)，结果为 0 则跳过（这会有意打破严格的 FCFS），调用 `allocate_slots` 申请 block，失败则抢占一个请求后重试。然后**仅当本步没有发生抢占时**调度等待中的请求：运行请求数达到 `max_num_seqs` 则停止；语法未编译完、远端 KV 未到、LoRA 数超过 `max_loras` 的请求跳过；对首次调度的请求查询本地 prefix 命中，配置了 KV connector 再查外部命中，二者之和作为 `num_computed_tokens` 的起点；关闭 chunked prefill 且放不下时直接停止；`allocate_slots` 失败也直接停止，**等待队列从不触发抢占**。最后构造增量的 `SchedulerOutput`（新请求带完整数据，已缓存请求只带新 block 和新进度），并乐观推进每个请求的 `num_computed_tokens`。
+一次 `schedule()` 的决策流程如图 11-10 所示。先按 `running` 列表顺序调度运行中的请求：计算并截断 \\(n_{\text{new}}\\)，结果为 0 则跳过（这会有意打破严格的 FCFS），调用 `allocate_slots` 申请 block，失败则抢占一个请求后重试。然后**仅当本步没有发生抢占时**调度等待中的请求：运行请求数达到 `max_num_seqs` 则停止；语法未编译完、远端 KV 未到、LoRA 数超过 `max_loras` 的请求跳过；对首次调度的请求查询本地 prefix 命中，配置了 KV connector 再查外部命中，二者之和作为 `num_computed_tokens` 的起点；关闭 chunked prefill 且放不下时直接停止；`allocate_slots` 失败也直接停止，**等待队列从不触发抢占**。最后构造增量的 `SchedulerOutput`（新请求带完整数据，已缓存请求只带新 block 和新进度），并乐观推进每个请求的 `num_computed_tokens`。
 
 ```mermaid
 flowchart TD
@@ -594,13 +606,13 @@ flowchart TD
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-10 一次 schedule() 的决策流程：运行中的请求优先，KV 不足时抢占；等待队列从不触发抢占*
+*图 11-10 一次 schedule() 的决策流程：运行中的请求优先，KV 不足时抢占；等待队列从不触发抢占*
 
 “先 running 后 waiting”保护了正在 decode 的请求的 TPOT，代价是高负载下新请求的 TTFT 变长；“本步有抢占就不接纳新请求”避免刚抢占一个又接纳另一个造成抖动。这种统一表示让调度器不必区分阶段，代价是“prefill 优先还是 decode 优先”只能通过调度顺序和 `long_prefill_token_threshold` 等参数间接表达。
 
 `allocate_slots` 的顺序是：移除滑动窗口等已不需要的 block；计算需要新分配的 block 数；检查空闲 block 是否足够，不够则返回 `None`；把命中的 block 引用计数加一并移出空闲队列；从空闲队列分配新 block；最后把截至 `num_tokens` 的满 block 写入哈希表。上限是 `num_tokens` 而不是 `num_tokens_with_spec`，所以 draft token 不会被缓存。还有一个值得注意的时序：**block 在被调度的那一步就被登记为已缓存**，此时这些 token 的 KV 只是“即将写入”；异步加载远端 KV 时调度器会显式推迟登记，说明“登记即可命中”的前提是 KV 在本步内一定会被写入。
 
-默认开启的异步调度把 CPU 调度与 GPU 执行重叠起来。EngineCore 维护一个 batch 队列，V2 runner 下长度为 PP 大小加 1（单卡为 2）：队列未满时调度新的一步并非阻塞下发，队列满时才等待最早那一步的结果并写回，于是 GPU 执行第 N 步时 CPU 已在调度第 N+1 步，如图 10-11 所示。调度第 N+1 步时第 N 步还没有采样出 token，`AsyncScheduler` 的做法是**占位**：把 `num_output_placeholders` 加上本步将要采样的 token 数，真实 token 回来后再替换。代价是一个请求在第 N 步已经停止，第 N+1 步仍可能为它分配了 token，这部分计算被丢弃；结构化输出请求需要上一步的 token 推进语法状态，采样可能被推迟。
+默认开启的异步调度把 CPU 调度与 GPU 执行重叠起来。EngineCore 维护一个 batch 队列，V2 runner 下长度为 PP 大小加 1（单卡为 2）：队列未满时调度新的一步并非阻塞下发，队列满时才等待最早那一步的结果并写回，于是 GPU 执行第 N 步时 CPU 已在调度第 N+1 步，如图 11-11 所示。调度第 N+1 步时第 N 步还没有采样出 token，`AsyncScheduler` 的做法是**占位**：把 `num_output_placeholders` 加上本步将要采样的 token 数，真实 token 回来后再替换。代价是一个请求在第 N 步已经停止，第 N+1 步仍可能为它分配了 token，这部分计算被丢弃；结构化输出请求需要上一步的 token 推进语法状态，采样可能被推迟。
 
 ```mermaid
 gantt
@@ -617,7 +629,7 @@ gantt
     执行 N+1      :b2, 6, 10
 ```
 
-*图 10-11 异步调度：CPU 在 GPU 执行第 N 步时调度第 N+1 步，回写与下一次调度也与 GPU 执行重叠（时间比例仅为示意）*
+*图 11-11 异步调度：CPU 在 GPU 执行第 N 步时调度第 N+1 步，回写与下一次调度也与 GPU 执行重叠（时间比例仅为示意）*
 
 ### KV 不足时的抢占与公平
 
@@ -627,7 +639,7 @@ gantt
 
 为减少反复抢占，较新版本在调度配置中提供 `watermark`：接纳等待中或被抢占过的请求时，要求额外保留一定比例的空闲 block；它只在本步已有请求被调度时生效，默认值 0 表示关闭。v0.11.0 的 V1 调度器没有这一参数。
 
-vLLM 调度器提供的公平机制是有限的：FCFS 或 priority 两种排队顺序；`max_num_seqs` 限制并发；`long_prefill_token_threshold` 限制单个请求一步能占用的 prefill token，防止一个超长 prompt 独占一步；priority 策略下高优先级请求可以通过抢占挤掉低优先级请求。它**没有**租户配额、加权公平、deadline 或老化机制，这些属于平台控制面（见 10.6 节）。chunk 大小的取舍遵循 Sarathi-Serve 的结论 [[5]](#ref-5)：`max_num_batched_tokens` 越小，每步越短、TPOT 越稳，但长 prompt 要更多步才能完成；太小又会增加 kernel launch 和调度开销。
+vLLM 调度器提供的公平机制是有限的：FCFS 或 priority 两种排队顺序；`max_num_seqs` 限制并发；`long_prefill_token_threshold` 限制单个请求一步能占用的 prefill token，防止一个超长 prompt 独占一步；priority 策略下高优先级请求可以通过抢占挤掉低优先级请求。它**没有**租户配额、加权公平、deadline 或老化机制，这些属于平台控制面（见 11.6 节）。chunk 大小的取舍遵循 Sarathi-Serve 的结论 [[5]](#ref-5)：`max_num_batched_tokens` 越小，每步越短、TPOT 越稳，但长 prompt 要更多步才能完成；太小又会增加 kernel launch 和调度开销。
 
 ### Prefill、decode、采样与投机解码
 
@@ -647,7 +659,7 @@ TP 时，EngineCore 经共享内存消息队列把同一份 `SchedulerOutput` �
 
 PD 分离时，一个请求先在 prefill 实例上完成 prefill，KV 通过 connector 传到 decode 实例，再逐 token 生成。decode 实例的调度器处理等待中的请求时，先查本地 prefix 命中，再询问 connector 有多少 token 可从远端加载、是否异步加载；为全部 token 分配 block（异步时推迟登记缓存）并把位置告诉 connector；异步加载期间请求处于 `WAITING_FOR_REMOTE_KVS`，不占 token 预算；调度器每步生成给 worker 侧 connector 的指令，worker 在前向前后启动加载、逐层等待或保存 KV；传输完成后请求回到等待队列，此时 `num_computed_tokens` 已包含远端 KV。prefill 实例上，请求结束时 connector 可以要求推迟释放 block，直到 KV 发送完成。以 NIXL connector 为例，默认是 pull 模式，decode 端从 prefill 端读取 KV；prefill 端以短租约持有待传输的 block，decode 端用心跳续约。分离后的调度是有状态的流量分配：prefill 完成但 decode 没有空间时，不能无限堆积已产生的 KV；KV 传输应携带模型版本、token 长度、KV dtype、布局和校验，支持超时与部分失败，路由决策写入 trace。
 
-量化也改变执行路径。vLLM 支持 AWQ、GPTQ、FP8、compressed-tensors 等多种方法，每种方法替换线性层的实现。权重量化减少权重占用和读取带宽，KV 量化（如 FP8 的 `cache_dtype`）减少长上下文显存，二者误差来源不同；反量化本身消耗计算与访存，只有节省的权重读取超过额外代价时才会变快。量化验收不能只看平均困惑度，小概率的 token 错误就可能让工具 schema 或 JSON 失败，质量回归的方法见第11章。
+量化也改变执行路径。vLLM 支持 AWQ、GPTQ、FP8、compressed-tensors 等多种方法，每种方法替换线性层的实现。权重量化减少权重占用和读取带宽，KV 量化（如 FP8 的 `cache_dtype`）减少长上下文显存，二者误差来源不同；反量化本身消耗计算与访存，只有节省的权重读取超过额外代价时才会变快。量化验收不能只看平均困惑度，小概率的 token 错误就可能让工具 schema 或 JSON 失败，质量回归的方法见第12章。
 
 ### 输出、结束与资源回收
 
@@ -657,7 +669,7 @@ EngineCore 拿到 `ModelRunnerOutput` 后先处理中止队列，让在途期间
 
 结束有四种方式：正常完成（EOS、stop token 或 stop string，状态 `FINISHED_STOPPED`）、长度截断（`FINISHED_LENGTH_CAPPED`）、客户端取消和上层超时（都是 `FINISHED_ABORTED`）。客户端断开使 `generate()` 协程被取消，前端移除 `RequestState` 并向引擎发 ABORT，引擎输入线程把它同时放入中止队列，调度器把请求从队列中移除并释放资源。vLLM **不为单个请求设置生成超时**，排队、prefill、decode 和下游发送的超时要由网关或调用方实现：deadline 到达时主动断开或调用取消接口，引擎才会释放资源。
 
-三种来源最终汇合到同一个释放流程，如图 10-12 所示。释放顺序是：通知 KV connector 与 encoder connector 请求结束（connector 可能要求推迟释放）；释放 encoder cache；把请求 ID 加入 `finished_req_ids`，随下一步通知 worker；释放 KV block，若 GPU 上可能仍有在途步骤写这些 block，则放入延迟释放队列；最后从请求字典中删除。原则是**先阻止新的引用，再等在途使用结束，最后回收**：立即释放仍可能被 GPU 写入的 block，会让下一个分配到它的请求读到被污染的 KV；永远不释放则造成泄漏。
+三种来源最终汇合到同一个释放流程，如图 11-12 所示。释放顺序是：通知 KV connector 与 encoder connector 请求结束（connector 可能要求推迟释放）；释放 encoder cache；把请求 ID 加入 `finished_req_ids`，随下一步通知 worker；释放 KV block，若 GPU 上可能仍有在途步骤写这些 block，则放入延迟释放队列；最后从请求字典中删除。原则是**先阻止新的引用，再等在途使用结束，最后回收**：立即释放仍可能被 GPU 写入的 block，会让下一个分配到它的请求读到被污染的 KV；永远不释放则造成泄漏。
 
 ```mermaid
 flowchart TD
@@ -678,13 +690,15 @@ flowchart TD
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-12 结束路径：三种来源汇合到同一释放流程，block 回到空闲队列后仍可被命中*
+*图 11-12 结束路径：三种来源汇合到同一释放流程，block 回到空闲队列后仍可被命中*
 
-请求结束后它的满 block 并没有被清除，而是带着哈希进入空闲队列尾部。这对多轮对话特别有用：下一轮 prompt 包含上一轮的全部历史，命中后只需计算新增部分。但这也意味着 KV 内容在请求结束后仍留在显存中，直到被复用覆盖；vLLM 能清空全部 prefix cache，却没有“只清除某个请求的 KV”的接口，敏感数据的隔离要依靠 10.6 节的 `cache_salt`。
+请求结束后它的满 block 并没有被清除，而是带着哈希进入空闲队列尾部。这对多轮对话特别有用：下一轮 prompt 包含上一轮的全部历史，命中后只需计算新增部分。但这也意味着 KV 内容在请求结束后仍留在显存中，直到被复用覆盖；vLLM 能清空全部 prefix cache，却没有“只清除某个请求的 KV”的接口，敏感数据的隔离要依靠 11.6 节的 `cache_salt`。
 
-## 10.6 多租户与平台钩子
+<a id="106-多租户与平台钩子"></a>
 
-10.5 节描述的是单个实例内部如何把一条请求算完。生产平台面对的是多个租户、多个模型版本和多个实例，租户配额、路由、降级、灰度、计费都在网关、路由器和发布系统里完成；多租户 GPU 资源调度、配额与隔离见第8章 8.5 节，灰度、回滚、数据驻留和成本治理见第12章 12.3、12.5、12.6 节。本节只讨论 vLLM 为这些控制面提供了哪些钩子，以及每个钩子的边界。如图 10-13 所示，控制面通过请求字段和管理接口向引擎下发意图，引擎通过指标向控制面反馈状态。
+## 11.6 多租户与平台钩子
+
+11.5 节描述的是单个实例内部如何把一条请求算完。生产平台面对的是多个租户、多个模型版本和多个实例，租户配额、路由、降级、灰度、计费都在网关、路由器和发布系统里完成；资源分配与控制面边界见第8章 8.7 节，灰度、回滚、数据驻留和成本治理见第13章 12.3、12.5、12.6 节。本节只讨论 vLLM 为这些控制面提供了哪些钩子，以及每个钩子的边界。如图 11-13 所示，控制面通过请求字段和管理接口向引擎下发意图，引擎通过指标向控制面反馈状态。
 
 ```mermaid
 flowchart LR
@@ -710,11 +724,11 @@ flowchart LR
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-13 控制面与引擎的分工：租户、预算、路由与发布在控制面完成，vLLM 通过请求字段与管理接口接受意图，通过指标反馈状态*
+*图 11-13 控制面与引擎的分工：租户、预算、路由与发布在控制面完成，vLLM 通过请求字段与管理接口接受意图，通过指标反馈状态*
 
 ### 优先级与在线离线共存
 
-`priority` 是请求字段，只在调度策略设为 priority 时生效：数值越小越优先，KV 不足时先抢占优先级最低的运行请求（见 10.5 节）。这是单实例内的局部机制：它不知道租户配额，也不知道一个租户的请求分布在多少个实例上，平台级的加权公平、最低服务份额和老化必须在控制面实现 [[20]](#ref-20)。高优先级也不等于无限资源：只有优先级而没有最低份额时，高优流量持续到达会让低优队列永久等待；而 vLLM 的抢占是“释放 KV、之后重算”，对已经输出大量 token 的请求代价很高。
+`priority` 是请求字段，只在调度策略设为 priority 时生效：数值越小越优先，KV 不足时先抢占优先级最低的运行请求（见 11.5 节）。这是单实例内的局部机制：它不知道租户配额，也不知道一个租户的请求分布在多少个实例上，平台级的加权公平、最低服务份额和老化必须在控制面实现 [[20]](#ref-20)。高优先级也不等于无限资源：只有优先级而没有最低份额时，高优流量持续到达会让低优队列永久等待；而 vLLM 的抢占是“释放 KV、之后重算”，对已经输出大量 token 的请求代价很高。
 
 在线与离线若必须共享实例，可以把离线请求放在低优先级并限制其 token 预算；但离线任务更适合独立实例，用更大的 batch 和更长的排队时间换取吞吐，并具备断点、重试和幂等写入。
 
@@ -722,13 +736,13 @@ flowchart LR
 
 vLLM 的块哈希覆盖 token、LoRA 和多模态内容，但**不包含租户身份**。租户隔离要靠 `cache_salt`：它只加在首 block 的哈希里，由于哈希是链式的，不同 salt 的请求整条前缀都不会互相命中。平台应由服务端在认证之后按租户域生成或约束 salt，客户端自己填写的 salt 不是访问授权。高敏感租户可以使用独立 salt，或用 `SamplingParams.skip_reading_prefix_cache` 禁止读取 prefix cache。cache 泄漏通常不是显式返回数据，而是命中率与延迟差异形成的侧信道。
 
-如 10.3 节所述，固定哈希种子让跨实例共享前缀成为可能，也让“同内容同哈希”跨越了实例边界，跨实例、跨区域共享 KV 时 salt 的生成规则必须一致。删除要求方面，vLLM 只能通过 `/reset_prefix_cache` 清空整个实例的 prefix cache：默认只在没有运行中请求时成功，指定重置运行中请求时会先抢占全部运行请求；没有按请求或按租户清除的接口。数据删除的完整义务见第12章 12.8 节。
+如 11.3 节所述，固定哈希种子让跨实例共享前缀成为可能，也让“同内容同哈希”跨越了实例边界，跨实例、跨区域共享 KV 时 salt 的生成规则必须一致。删除要求方面，vLLM 只能通过 `/reset_prefix_cache` 清空整个实例的 prefix cache：默认只在没有运行中请求时成功，指定重置运行中请求时会先抢占全部运行请求；没有按请求或按租户清除的接口。数据删除的完整义务见第13章 13.8 节。
 
 ### LoRA 与多模型共存
 
 一个基础模型可以服务多个 LoRA adapter。请求携带 `LoRARequest`，调度器限制一步内同时活跃的 adapter 数（`max_loras`），超出的请求留在等待队列；执行层把不同 adapter 的请求放进同一个 batch，由专门的批量 LoRA kernel 处理。adapter 身份进入块哈希，不同 adapter 之间不会误用 prefix cache。共享基础权重能降低显存，但 adapter 有容量、淘汰和版本兼容问题：基础模型升级后旧 adapter 不一定兼容，不能只按名称加载。
 
-vLLM 一组进程只服务一个基础模型，同卡部署多个模型意味着多组进程，每组都在启动时按自己的 `gpu_memory_utilization` 占住一份显存（见 10.4 节），份额之和超过显卡容量时后启动的实例会失败。多组进程可以同时常驻，代价是彼此的权重、KV 与尾延迟相互挤压。sleep mode 提供了另一种方式：让暂时不用的实例释放权重或 KV 显存，把空间腾给活跃模型，代价是唤醒时重新加载和预热，适合流量可预测的轮换，不适合频繁抖动的切换。
+vLLM 一组进程只服务一个基础模型，同卡部署多个模型意味着多组进程，每组都在启动时按自己的 `gpu_memory_utilization` 占住一份显存（见 11.4 节），份额之和超过显卡容量时后启动的实例会失败。多组进程可以同时常驻，代价是彼此的权重、KV 与尾延迟相互挤压。sleep mode 提供了另一种方式：让暂时不用的实例释放权重或 KV 显存，把空间腾给活跃模型，代价是唤醒时重新加载和预热，适合流量可预测的轮换，不适合频繁抖动的切换。
 
 ### 超时、准入、路由信号与开发接口
 
@@ -736,17 +750,19 @@ vLLM 一组进程只服务一个基础模型，同卡部署多个模型意味着
 
 实例级准入（`max_num_queued_reqs`、`max_num_queued_tokens`）只保护单个实例不过载，它不认识租户，也不跨实例汇总；租户配额、预算和最大上下文仍需网关完成。路由器可以利用 `/metrics` 暴露的运行与等待请求数、KV 使用率和 prefix 命中情况做负载感知与 cache 感知路由；round-robin 处理不了一个副本正在加载、另一个副本 KV 已满的情况。路由器只看到聚合指标，引擎只看到本实例队列，两者之间的信息差会造成“路由器认为有空闲、引擎内在频繁抢占”。
 
-计费与重试的钩子是 usage：vLLM 在流式响应中返回自己 tokenize 的 prompt token 数、生成 token 数和 prefix 命中数，网关应以它为结算依据（见 10.5 节）；同一逻辑请求的多次尝试、预留与退款的幂等性由平台实现，见第12章 12.6 节。sleep、`wake_up` 和 `reset_prefix_cache` 都属于开发接口，只在设置 `VLLM_SERVER_DEV_MODE` 时注册，生产上必须由平台代理并加权限控制。
+计费与重试的钩子是 usage：vLLM 在流式响应中返回自己 tokenize 的 prompt token 数、生成 token 数和 prefix 命中数，网关应以它为结算依据（见 11.5 节）；同一逻辑请求的多次尝试、预留与退款的幂等性由平台实现，见第13章 13.6 节。sleep、`wake_up` 和 `reset_prefix_cache` 都属于开发接口，只在设置 `VLLM_SERVER_DEV_MODE` 时注册，生产上必须由平台代理并加权限控制。
 
-## 10.7 可靠性、诊断与验收
+<a id="107-可靠性诊断与验收"></a>
 
-SLO、错误预算与燃烧率告警见第12章 12.1 节，可观测性运营见 12.2 节，事故响应、运行手册与演练见 12.4 和 12.7 节；本节只讨论推理引擎特有的故障语义、诊断路径和验收证据。
+## 11.7 可靠性、诊断与验收
+
+SLO、错误预算与燃烧率告警见第13章 13.1 节，可观测性运营见 13.2 节，事故响应、运行手册与演练见 13.4 和 13.7 节；本节只讨论推理引擎特有的故障语义、诊断路径和验收证据。
 
 ### vLLM 不做进程内恢复
 
 引擎死亡有三条传播路径：EngineCore 内部异常时向前端推送死亡标记；EngineCore 进程直接退出时，前端的监控线程发现进程消失；worker 进程死亡时，执行器的监控线程触发失败回调，EngineCore 以执行器失败结束。三条路径最终都让前端把引擎标记为不可用，后续请求得到 `EngineDeadError`，`/health` 返回 503；API 进程的 watchdog 每 5 秒检查一次，发现引擎出错后让服务退出，除非设置了 `VLLM_KEEP_ALIVE_ON_ENGINE_DEATH`。
 
-也就是说，**vLLM 自身不在进程内重建引擎**，恢复依赖编排系统重启实例，如图 10-14 所示。KV cache 是可重建的状态，重启后不必恢复，但正在流式输出的请求会失败；平台可以返回可重试错误，或把请求迁移到其他实例重做 prefill，代价是更高的 TTFT 和额外的 GPU 负载。请求迁移有四种做法：重发完整输入、传输已有 KV（由 KV connector 承担）、只迁移请求状态、放弃当前请求。只迁移状态而不迁移 cache 会造成状态与资源不一致；流式请求迁移还要保持上下文、采样随机状态和停止条件。多数系统应让迁移发生在 prefill 完成之前或请求边界。
+也就是说，**vLLM 自身不在进程内重建引擎**，恢复依赖编排系统重启实例，如图 11-14 所示。KV cache 是可重建的状态，重启后不必恢复，但正在流式输出的请求会失败；平台可以返回可重试错误，或把请求迁移到其他实例重做 prefill，代价是更高的 TTFT 和额外的 GPU 负载。请求迁移有四种做法：重发完整输入、传输已有 KV（由 KV connector 承担）、只迁移请求状态、放弃当前请求。只迁移状态而不迁移 cache 会造成状态与资源不一致；流式请求迁移还要保持上下文、采样随机状态和停止条件。多数系统应让迁移发生在 prefill 完成之前或请求边界。
 
 ```mermaid
 flowchart TD
@@ -765,7 +781,7 @@ flowchart TD
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-14 故障传播与恢复：vLLM 不在进程内重建引擎，恢复由平台的摘除、重启和再接入完成*
+*图 11-14 故障传播与恢复：vLLM 不在进程内重建引擎，恢复由平台的摘除、重启和再接入完成*
 
 常见故障还包括模型加载失败、tokenizer 不匹配、量化 kernel 崩溃、KV 不足导致的频繁抢占、CUDA OOM、GPU Xid 错误（NVIDIA 驱动在内核日志中报告的 GPU 错误事件码）、NCCL 挂起和流式连接堆积。每种故障应定义检测信号、影响范围、自动动作和是否丢失请求；把所有故障都归为 5xx，会让容量、质量和数据问题无法区分。恢复后要核对 KV 是否释放、队列是否回落、p99 是否恢复，仅看到 Pod Running 不代表服务恢复。
 
@@ -784,11 +800,11 @@ vLLM 在 `/metrics` 上暴露 Prometheus 指标。Prometheus 客户端会给计�
 | 吞吐 | `vllm:prompt_tokens_total`、`vllm:generation_tokens_total`；每步 token 数 `vllm:iteration_tokens_total` | counter；histogram |
 | 准入 | `vllm:admission_rejections_total` | counter |
 
-前缀命中率用 `rate(vllm:prefix_cache_hits_total[5m]) / rate(vllm:prefix_cache_queries_total[5m])` 计算。`vllm:iteration_tokens_total` 是名字本身带 `_total` 的直方图，查询时用它的 `_bucket`、`_sum`、`_count` 序列。指标名同样依赖版本，例如 v0.11.0 还保留已弃用的 `vllm:gpu_cache_usage_perc`，且没有准入拒绝和每请求抢占分布（见 10.10 节）。这些指标只覆盖引擎内部的一段；网关排队、路由、工具调用和计费需要平台用 trace 串联，Dapper 与 OpenTelemetry 的信号模型适合跨组件关联一次请求 [[21]](#ref-21)[[22]](#ref-22)。默认不记录完整 prompt 和输出，标签要避免完整 request id、租户自由字符串和 token 内容造成的高基数 [[23]](#ref-23)。
+前缀命中率用 `rate(vllm:prefix_cache_hits_total[5m]) / rate(vllm:prefix_cache_queries_total[5m])` 计算。`vllm:iteration_tokens_total` 是名字本身带 `_total` 的直方图，查询时用它的 `_bucket`、`_sum`、`_count` 序列。指标名同样依赖版本，例如 v0.11.0 还保留已弃用的 `vllm:gpu_cache_usage_perc`，且没有准入拒绝和每请求抢占分布（见 11.10 节）。这些指标只覆盖引擎内部的一段；网关排队、路由、工具调用和计费需要平台用 trace 串联，Dapper 与 OpenTelemetry 的信号模型适合跨组件关联一次请求 [[21]](#ref-21)[[22]](#ref-22)。默认不记录完整 prompt 和输出，标签要避免完整 request id、租户自由字符串和 token 内容造成的高基数 [[23]](#ref-23)。
 
 ### 延迟诊断与压测方法
 
-先用请求时间线确认瓶颈属于排队、prefill、decode 还是引擎外，再选剖析工具，分流路径如图 10-15 所示。vLLM 的 CPU 侧开销（调度、输入准备、detokenize）曾是重要瓶颈，异步调度和 Model Runner V2 都是为它而做的，因此不能默认瓶颈都在 GPU。进入 kernel 层面后，Nsight Compute 的 Roofline 分析可以区分带宽受限与 launch、同步造成的空洞 [[24]](#ref-24)。
+先用请求时间线确认瓶颈属于排队、prefill、decode 还是引擎外，再选剖析工具，分流路径如图 11-15 所示。vLLM 的 CPU 侧开销（调度、输入准备、detokenize）曾是重要瓶颈，异步调度和 Model Runner V2 都是为它而做的，因此不能默认瓶颈都在 GPU。进入 kernel 层面后，Nsight Compute 的 Roofline 分析可以区分带宽受限与 launch、同步造成的空洞 [[24]](#ref-24)。
 
 ```mermaid
 flowchart TD
@@ -804,7 +820,7 @@ flowchart TD
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-15 延迟诊断的分流：先用引擎内的阶段指标定位是排队、prefill、decode 还是引擎外，再选剖析工具*
+*图 11-15 延迟诊断的分流：先用引擎内的阶段指标定位是排队、prefill、decode 还是引擎外，再选剖析工具*
 
 压测应使用真实长度分布而不是固定 prompt。至少覆盖短入短出、长入短出、短入长出、长入长出、前缀高命中、前缀低命中、结构化输出和突发流量八类负载，记录到达过程、并发、取消比例和租户混合，并分别比较混合部署与 PD 分离。只从客户端测总延迟无法定位瓶颈，只测引擎又会漏掉真实连接和 tokenize，所以要同时采集客户端和引擎两侧的时间点。排障时最有效的方法之一是回放单个请求的状态机：`Request` 上记录了 QUEUED、SCHEDULED、PREEMPTED 等事件和时间戳，配合网关事件可以复原它排队多久、经历几次 prefill chunk、是否被抢占。同样的事件序列也可以用于测试：重复取消不泄漏 block，drain 会停止新请求，deadline 到期会释放资源。
 
@@ -812,15 +828,17 @@ flowchart TD
 
 ### 验收证据
 
-上线前要证明的不是“服务能启动”，而是五组证据，缺任何一组都意味着某个结论无法复核：**制品与兼容**（制品 hash、tokenizer 与模板版本、vLLM 版本与提交、GPU 架构与驱动）；**容量与性能**（长度分布、并发曲线、TTFT 与 TPOT 分位数、KV 水位、抢占率、最终 block 数）；**质量回归**（优化前后的配对比较与结构化输出合法率，方法与门禁见第11章 11.8 节）；**可靠性与降级**（故障注入、摘除与恢复时间、丢失请求数）；**治理与成本**（租户配额、审计字段、单位成功任务成本与回滚记录）。五组证据不能互相替代：一个版本可能容量很好但质量回退，也可能质量持平却无法回滚。
+上线前要证明的不是“服务能启动”，而是五组证据，缺任何一组都意味着某个结论无法复核：**制品与兼容**（制品 hash、tokenizer 与模板版本、vLLM 版本与提交、GPU 架构与驱动）；**容量与性能**（长度分布、并发曲线、TTFT 与 TPOT 分位数、KV 水位、抢占率、最终 block 数）；**质量回归**（优化前后的配对比较与结构化输出合法率，方法与门禁见第12章 12.8 节）；**可靠性与降级**（故障注入、摘除与恢复时间、丢失请求数）；**治理与成本**（租户配额、审计字段、单位成功任务成本与回滚记录）。五组证据不能互相替代：一个版本可能容量很好但质量回退，也可能质量持平却无法回滚。
 
-升级 vLLM 版本时，兼容性测试要覆盖四类场景：功能上覆盖单请求、动态 batch、流式、取消、最大长度、结构化输出、工具调用和多模态；性能上覆盖不同输入输出长度与并发；资源上覆盖显存、block 数、编译缓存和冷启动；故障上覆盖引擎崩溃、模型加载失败和滚动 drain。还要覆盖错误语义：同一个超长输入，一个版本可能返回 400，另一个版本可能截断后返回 200；默认值变化（如 10.2 节的 `gpu_memory_utilization`）会直接改变 block 数和并发上限。因此每次升级都要在固定负载上重跑基线，并把启动日志中的 block 数作为回归项。
+升级 vLLM 版本时，兼容性测试要覆盖四类场景：功能上覆盖单请求、动态 batch、流式、取消、最大长度、结构化输出、工具调用和多模态；性能上覆盖不同输入输出长度与并发；资源上覆盖显存、block 数、编译缓存和冷启动；故障上覆盖引擎崩溃、模型加载失败和滚动 drain。还要覆盖错误语义：同一个超长输入，一个版本可能返回 400，另一个版本可能截断后返回 200；默认值变化（如 11.2 节的 `gpu_memory_utilization`）会直接改变 block 数和并发上限。因此每次升级都要在固定负载上重跑基线，并把启动日志中的 block 数作为回归项。
 
-## 10.8 主流推理引擎比较
+<a id="108-主流推理引擎比较"></a>
+
+## 11.8 主流推理引擎比较
 
 ### 比较的层次
 
-“vLLM、SGLang、TensorRT-LLM、Triton、TGI 哪个更好”这个问题本身有层级错位。vLLM、SGLang 和 TensorRT-LLM 是**推理引擎**，负责调度、KV 管理和模型执行；Triton Inference Server 是**服务层**，负责模型仓库、版本、协议和多后端托管，本身不做 LLM 的连续批处理，而是交给 TensorRT-LLM 或 vLLM 后端 [[15]](#ref-15)；TGI 是完整的服务实现，官方仓库已声明进入维护模式，只接受小修复，历史功能存在不等于持续新增支持 [[27]](#ref-27)。比较时必须先把对象放在同一层级，如图 10-16 所示。本节只比较各自文档和源码中写明的机制，不给出吞吐数字：任何性能比较都必须在同一硬件、同一模型、同一负载下重测。
+“vLLM、SGLang、TensorRT-LLM、Triton、TGI 哪个更好”这个问题本身有层级错位。vLLM、SGLang 和 TensorRT-LLM 是**推理引擎**，负责调度、KV 管理和模型执行；Triton Inference Server 是**服务层**，负责模型仓库、版本、协议和多后端托管，本身不做 LLM 的连续批处理，而是交给 TensorRT-LLM 或 vLLM 后端 [[15]](#ref-15)；TGI 是完整的服务实现，官方仓库已声明进入维护模式，只接受小修复，历史功能存在不等于持续新增支持 [[27]](#ref-27)。比较时必须先把对象放在同一层级，如图 11-16 所示。本节只比较各自文档和源码中写明的机制，不给出吞吐数字：任何性能比较都必须在同一硬件、同一模型、同一负载下重测。
 
 ```mermaid
 flowchart TB
@@ -852,7 +870,7 @@ flowchart TB
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-16 各对象的层次位置：Triton 在服务层托管引擎，三个引擎共享相近的 kernel 生态*
+*图 11-16 各对象的层次位置：Triton 在服务层托管引擎，三个引擎共享相近的 kernel 生态*
 
 ### 调度与 KV 管理
 
@@ -872,13 +890,15 @@ flowchart TB
 
 ### 启动、部署与选型
 
-vLLM 把成本放在启动时：加载权重、测量显存、分配 KV、编译与图捕获（见 10.4 节）。早期 TensorRT-LLM 把更多成本前移到离线构建，engine 与 GPU 架构、精度和最大 shape 绑定，部署时加载更快但兼容矩阵更严格；当前 LLM API 的后端默认是 PyTorch，降低了构建门槛 [[14]](#ref-14)[[33]](#ref-33)。无论哪种方式，编译产物都必须和模型 hash、GPU 架构、驱动和引擎版本一起管理。三个引擎都在支持 TP、PP、EP 和 PD 分离，选型时要比较的不是“是否支持”这样的勾选项，而是目标负载下调度、传输和故障语义是否满足需求。
+vLLM 把成本放在启动时：加载权重、测量显存、分配 KV、编译与图捕获（见 11.4 节）。早期 TensorRT-LLM 把更多成本前移到离线构建，engine 与 GPU 架构、精度和最大 shape 绑定，部署时加载更快但兼容矩阵更严格；当前 LLM API 的后端默认是 PyTorch，降低了构建门槛 [[14]](#ref-14)[[33]](#ref-33)。无论哪种方式，编译产物都必须和模型 hash、GPU 架构、驱动和引擎版本一起管理。三个引擎都在支持 TP、PP、EP 和 PD 分离，选型时要比较的不是“是否支持”这样的勾选项，而是目标负载下调度、传输和故障语义是否满足需求。
 
 选型可以按负载与约束判断：模型覆盖面、硬件多样性和社区插件优先时，vLLM 是稳妥的默认选项；前缀高度重复的 Agent 与多轮对话负载，值得在同一负载下对比 SGLang，并实际开启它的前缀感知策略；只用 NVIDIA GPU、模型固定、追求单卡极致性能并能承担更严格的制品管理时，可以评估 TensorRT-LLM；需要统一托管多种模型（不止 LLM）并复用已有 Triton 运维体系时，把 Triton 放在服务层、引擎作为后端。还要警惕“换一个引擎就能解决延迟问题”：长度分布、准入、配额、路由、超时层次和慢客户端，大部分都在引擎之外。
 
-## 10.9 本章小结
+<a id="109-本章小结"></a>
 
-本章沿着一条请求的生命周期拆解了 vLLM V1，几条主线可以归结为图 10-17。
+## 11.9 本章小结
+
+本章沿着一条请求的生命周期拆解了 vLLM V1，几条主线可以归结为图 11-17。
 
 ```mermaid
 flowchart LR
@@ -904,11 +924,11 @@ flowchart LR
     B2 --> C1
     C2 --> D1
     C1 --> D2
-    D2 -.->|"验收：制品、容量、质量、可靠性、成本"| E["第11章与第12章"]
+    D2 -.->|"验收：制品、容量、质量、可靠性、成本"| E["第12章与第13章"]
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-17 本章概念地图：架构决定所有权，资源账本约束调度，调度暴露的钩子与故障语义交给平台*
+*图 11-17 本章概念地图：架构决定所有权，资源账本约束调度，调度暴露的钩子与故障语义交给平台*
 
 第一，vLLM V1 把推理服务拆成前端进程（协议、tokenize、detokenize）、EngineCore 进程（调度与 KV 账本）和执行层（多卡时每 GPU 一个 worker 进程，单卡默认在引擎进程内），进程边界本身就是为了让 Python 的 CPU 开销不阻塞 GPU；KV block 的分配与回收只在 EngineCore 中决定，这是理解取消、抢占和释放顺序的钥匙。
 
@@ -931,9 +951,11 @@ flowchart LR
 
 仍然开放的问题集中在三处：引擎内调度与平台路由之间的信息差，prefix 感知路由、按 KV 水位路由和 PD 两段调度都在尝试缩小它，但还没有统一接口；抢占的代价随上下文和输出变长而上升，用更保守的准入（如 watermark 或不驱逐式的容量策略）换取稳定性需要在具体负载上权衡；KV 正在从实例内的临时状态变成可跨实例传输、卸载和共享的资源，一旦离开实例，版本兼容、权限隔离和删除保证都要重新设计。落地时建议先在目标硬件上用单副本、固定版本建立基线（启动耗时、block 数、分长度桶的 TTFT 与 TPOT、抢占率、命中率），再逐项打开优化、每次只改一个变量；扩大规模之前先补齐网关、路由、发布和 trace。
 
-请求能够稳定在线运行之后，下一个问题是“如何知道模型是否仍然正确”。第11章讨论评估集、质量门禁和线上反馈，它们会消费本章产生的 trace、usage、版本与成本数据；第12章再把这些证据接入发布、事故响应和成本治理。
+请求能够稳定在线运行之后，下一个问题是“如何知道模型是否仍然正确”。第12章讨论评估集、质量门禁和线上反馈，它们会消费本章产生的 trace、usage、版本与成本数据；第13章再把这些证据接入发布、事故响应和成本治理。
 
-## 10.10 附：版本敏感点与源码索引
+<a id="1010-附版本敏感点与源码索引"></a>
+
+## 11.10 附：版本敏感点与源码索引
 
 ### 版本敏感点
 
@@ -949,7 +971,7 @@ vLLM 迭代很快，本章描述的若干行为只在较新版本中成立。下
 | startup plan | 无 | 有，需显式开启 | 同 v0.32.0 |
 | 调度器 watermark | 无 | 有，默认 0 即关闭 | 同 v0.32.0 |
 | 请求状态名 | 语法等待为 `WAITING_FOR_FSM`，无 ERROR、REPETITION 与流式续写状态 | `WAITING_FOR_STRUCTURED_OUTPUT_GRAMMAR`，并有上述三类状态 | 同 v0.32.0 |
-| 指标 | 有 `vllm:kv_cache_usage_perc`，保留已弃用的 `vllm:gpu_cache_usage_perc`；无准入拒绝与每请求抢占分布 | 本章 10.7 节所列指标齐备 | 同 v0.32.0 |
+| 指标 | 有 `vllm:kv_cache_usage_perc`，保留已弃用的 `vllm:gpu_cache_usage_perc`；无准入拒绝与每请求抢占分布 | 本章 11.7 节所列指标齐备 | 同 v0.32.0 |
 | prefix cache 首块种子 | 未设 `PYTHONHASHSEED` 时随机 | sha256 用固定默认种子，可跨实例命中 | 同 v0.32.0 |
 
 ### 关键默认值
@@ -974,7 +996,7 @@ vLLM 迭代很快，本章描述的若干行为只在较新版本中成立。下
 | 指标 | `vllm/v1/metrics/loggers.py`、`stats.py` |
 | 设计文档 | `docs/design/`（架构概览、prefix caching、Model Runner V2、CUDA Graph、torch.compile、metrics） |
 
-图 10-18 把这些模块按请求路径连起来，并标出受版本影响最大的位置。
+图 11-18 把这些模块按请求路径连起来，并标出受版本影响最大的位置。
 
 ```mermaid
 flowchart LR
@@ -1008,7 +1030,7 @@ flowchart LR
     classDef default fill:#eaf2ff,stroke:#5279aa,stroke-width:1.5px,color:#172b4d;
 ```
 
-*图 10-18 源码模块与版本敏感点：从入口到执行的主要模块，标注了本章依赖较新版本的位置*
+*图 11-18 源码模块与版本敏感点：从入口到执行的主要模块，标注了本章依赖较新版本的位置*
 
 ## 参考资料
 

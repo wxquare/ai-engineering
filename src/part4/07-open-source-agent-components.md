@@ -1,7 +1,9 @@
-# 第 25 章 Agent 构建中的开源组件调研报告
+<a id="第-25-章-agent-构建中的开源组件调研报告"></a>
+
+# 第 26 章 Agent 构建中的开源组件调研报告
 
 > **来源与时效**
-> - 对象与版本：深挖样本为 `@anthropic-ai/claude-agent-sdk@0.3.219`，对照包为 `0.3.322`；LangChain/LangGraph、MAF 及 DeepSeek 对照样本按第 25.1 节列出的版本。DeepSeek 样本为 2026-11-11/12 读取的仓库 HEAD，来源未记录提交号，不等同于第 23、24 章的固定提交。
+> - 对象与版本：深挖样本为 `@anthropic-ai/claude-agent-sdk@0.3.219`，对照包为 `0.3.322`；LangChain/LangGraph、MAF 及 DeepSeek 对照样本按第 26.1 节列出的版本。DeepSeek 样本为 2026-11-11/12 读取的仓库 HEAD，来源未记录提交号，不等同于第24、25章的固定提交。
 > - 调研日期：2026-11-11 至 2026-11-12，全章未重新核验；2026-12-09 仅复核章末标注的抽样范围。
 > - 证据等级：一手为源码、类型定义、官方文档与 CHANGELOG；二手仅用于外部评价和性能报道；协议对应、组合方案等推导单独标注。
 > - 未验证范围：未运行任何框架，未对 `0.3.219` 进行压测或功能回归，未分析闭源 CLI 内部循环；TypeScript reference 仅读前约三成，二手性能报道未核实原文。
@@ -17,17 +19,21 @@
 
 版本、历史核验日期与未验证边界汇总见[附录 C 版本总表](../appendix/tools.md#case-version-register)；具体论点仍以本章相邻引用及章末原始来源为准。
 
-## 25.1 背景、问题与方法
+<a id="251-背景问题与方法"></a>
+
+## 26.1 背景、问题与方法
 
 本节说明本章的研究动机、要回答哪些问题、证据从哪里来、能信到什么程度。后续各节的结论都依赖这里定义的问题编号（Q1~Q6）和证据分级，读者可以把本章当作全文的使用说明。
 
-### 25.1.1 研究问题与范围
+<a id="2511-研究问题与范围"></a>
+
+### 26.1.1 研究问题与范围
 
 **背景：开源生态碎片化，需要按组件层盘点。**
 
 构建 agent 的开源项目很多，但它们并不处在同一层。有的提供一个现成、会干活的 agent（Claude Agent SDK 随包带着 Claude Code 的原生二进制），有的只提供编排与状态机制（LangGraph、MAF 的 Workflow），有的是可插拔的运行时（DeepSeek Harness），还有的是运行时之上的应用原型（Super-agent）。把它们并排摆在一张功能表里，很容易得出误导性结论。
 
-采用方在落地时遇到的问题，往往也不是“怎么调用 `query()`”或“怎么建一个图”，而是更深一层：某个 SDK 到底是 agent 框架还是别的东西；agent loop 在哪里运行；hooks、权限回调、自定义工具是怎样接进去的；出了问题（例如 stdin 过早关闭、hook 静默失效）该去哪一层排查。 因此本章的思路是先分层、再对照：第 25.2 节先把组件分成八层并盘点各项目的覆盖；然后以 Claude Agent SDK 为深挖样本，基线版本是 `@anthropic-ai/claude-agent-sdk@0.3.219`；最后以 LangChain/LangGraph、MAF、DeepSeek Harness/Super-agent 作对照样本，并讨论组合方式。
+采用方在落地时遇到的问题，往往也不是“怎么调用 `query()`”或“怎么建一个图”，而是更深一层：某个 SDK 到底是 agent 框架还是别的东西；agent loop 在哪里运行；hooks、权限回调、自定义工具是怎样接进去的；出了问题（例如 stdin 过早关闭、hook 静默失效）该去哪一层排查。 因此本章的思路是先分层、再对照：第 26.2 节先把组件分成八层并盘点各项目的覆盖；然后以 Claude Agent SDK 为深挖样本，基线版本是 `@anthropic-ai/claude-agent-sdk@0.3.219`；最后以 LangChain/LangGraph、MAF、DeepSeek Harness/Super-agent 作对照样本，并讨论组合方式。
 
 **待回答的六个问题。**
 
@@ -42,11 +48,13 @@
 
 **范围与非范围。**
 
-范围内：五个对象（Claude Agent SDK、LangChain 加 LangGraph、MAF、DeepSeek Harness、Super-agent）的定位、核心机制和公开证据；以 TypeScript 版 0.3.219 为基线，用 Python 开源实现解释协议细节；给出面向落地的开发清单。AutoGen 已归档，仅在第 25.2 节与第 25.7 节作为 MAF 的前身说明。
+范围内：五个对象（Claude Agent SDK、LangChain 加 LangGraph、MAF、DeepSeek Harness、Super-agent）的定位、核心机制和公开证据；以 TypeScript 版 0.3.219 为基线，用 Python 开源实现解释协议细节；给出面向落地的开发清单。AutoGen 已归档，仅在第 26.2 节与第 26.7 节作为 MAF 的前身说明。
 
 范围外：没有运行任何框架，也没有对 0.3.219 做运行时压测或功能回归；不分析 Claude Code 原生二进制内部的 agent loop（闭源）；不覆盖 Managed Agents 与 Client SDK 的实现细节；不评测模型效果，不做价格与性能打分。
 
-### 25.1.2 调研方法与证据分级
+<a id="2512-调研方法与证据分级"></a>
+
+### 26.1.2 调研方法与证据分级
 
 **调研方法。**
 
@@ -90,7 +98,9 @@
 3.  **官方文档描述最新版。** 例如 hook `onFailure`（0.3.317）、`permission_policy`（0.3.301）、`prewarm`（0.3.282）在 0.3.219 中不具备，这是依据 CHANGELOG 与 0.3.219 的 d.ts 作出的推断，没有在源码中逐项检索。
 4.  **仓库快照会变。** Python 仓库版本与 TS 包版本并不同步（0.2.180 与 0.3.219），本章把它当作“同一协议的参考实现”使用，这一前提本身是推断。
 
-### 25.1.3 阅读导航与小结
+<a id="2513-阅读导航与小结"></a>
+
+### 26.1.3 阅读导航与小结
 
 **全文结构导览。**
 
@@ -98,17 +108,17 @@
 
 | 章     | 主题                                       | 主要回答 |
 |--------|--------------------------------------------|----------|
-| 第 25.1 节  | 背景、问题与方法                           | 全文约定 |
-| 第 25.2 节  | Agent 构建的开源组件全景                   | Q1       |
-| 第 25.3 节  | Claude Agent SDK 的组成与运行机制          | Q2、Q3   |
-| 第 25.4 节  | 能力、权限与 0.3.219 版本专项              | Q4       |
-| 第 25.5 节  | 基于 Claude Agent SDK 构建 agent：实践手册 | Q5       |
-| 第 25.6 节  | LangChain 1.x 与 LangGraph                 | Q6       |
-| 第 25.7 节  | Microsoft Agent Framework（MAF）           | Q6       |
-| 第 25.8 节  | DeepSeek Harness 与 Super-agent            | Q6       |
-| 第 25.9 节  | 横向对比：机制、默认行为与成熟度           | Q1、Q6   |
-| 第 25.10 节 | 选型与组合建议                             | Q5、Q6   |
-| 第 25.11 节 | 风险、未决问题与后续行动                   | 全部     |
+| 第 26.1 节  | 背景、问题与方法                           | 全文约定 |
+| 第 26.2 节  | Agent 构建的开源组件全景                   | Q1       |
+| 第 26.3 节  | Claude Agent SDK 的组成与运行机制          | Q2、Q3   |
+| 第 26.4 节  | 能力、权限与 0.3.219 版本专项              | Q4       |
+| 第 26.5 节  | 基于 Claude Agent SDK 构建 agent：实践手册 | Q5       |
+| 第 26.6 节  | LangChain 1.x 与 LangGraph                 | Q6       |
+| 第 26.7 节  | Microsoft Agent Framework（MAF）           | Q6       |
+| 第 26.8 节  | DeepSeek Harness 与 Super-agent            | Q6       |
+| 第 26.9 节  | 横向对比：机制、默认行为与成熟度           | Q1、Q6   |
+| 第 26.10 节 | 选型与组合建议                             | Q5、Q6   |
+| 第 26.11 节 | 风险、未决问题与后续行动                   | 全部     |
 
 **本节小结。**
 
@@ -122,11 +132,15 @@
 
 本章内容为方法说明，涉及的版本号来自各包的 `package.json`、`pyproject.toml` 与仓库快照；Python 仓库与 TS 包版本不同步的影响属 \[推断\]。TS reference 页后半部分未读，故其中未被引用的 `Options` 与消息类型细节均未核实。
 
-## 25.2 Agent 构建的开源组件全景
+<a id="252-agent-构建的开源组件全景"></a>
+
+## 26.2 Agent 构建的开源组件全景
 
 本章回答 Q1：构建一个 agent 需要哪些组件，主流开源项目各自提供了其中的哪几层，选型时该问什么。结论先行：Claude Agent SDK、LangChain/LangGraph、Microsoft Agent Framework（MAF）、DeepSeek Harness 与 Super-agent 并不处在同一个位置，直接比较“功能多少”没有意义；先按组件层盘点各项目覆盖了什么，再按需求选组合，才是可操作的做法。
 
-### 25.2.1 组件分层与项目覆盖
+<a id="2521-组件分层与项目覆盖"></a>
+
+### 26.2.1 组件分层与项目覆盖
 
 **“agent 框架”不是一类东西。**
 
@@ -149,33 +163,35 @@
 | 7 可观测 | 看见 agent 做了什么，用于调试、审计与成本核算 | Claude Agent SDK：hooks 事件与 stderr；Python 实现会把活动的 OpenTelemetry trace context 传给 CLI \[源码\]；MAF：`observability` 模块 \[源码\]；Harness：`telemetry/otel`（OTLP 通道）与 `token-meter` \[源码\]；LangChain 一栏本次未覆盖观测平台 | 事件从哪里取？能否接入已有的 tracing 与计量体系？敏感内容谁来脱敏？ |
 | 8 对外集成与协议 | 让应用或其他系统驱动、调用 agent | Claude Agent SDK：stream-json 协议与 TS、Python SDK\[6\]；LangGraph 的客户端 SDK（sdk-py、sdk-js）与 CLI \[源码\]；MAF：`a2a`、`ag-ui`、`devui`、`declarative` 等包 \[源码\]；Harness：Web、桌面、ACP 与 Python SDK \[源码\]；Super-agent：GitHub 与飞书事件源 \[源码\] | 谁来调用 agent：前端、另一个 agent、定时器还是外部事件？需要哪种协议？ |
 
-怎么读：这张表用于列出选型时要回答的问题，不承担项目排名的作用。例如第 4 层的“怎样审批”，Claude Agent SDK 靠回调、LangGraph 靠暂停与重入，两种机制各有取舍（第 25.6 节对照）；同一层的两个项目也并不一定可互换。表中带 \[源码\] 的 MCP、A2A、AG-UI、OpenTelemetry 等项，只表示在本地仓库快照里看到了对应的包或模块目录，未逐一运行验证，也不代表功能完整。
+怎么读：这张表用于列出选型时要回答的问题，不承担项目排名的作用。例如第 4 层的“怎样审批”，Claude Agent SDK 靠回调、LangGraph 靠暂停与重入，两种机制各有取舍（第 26.6 节对照）；同一层的两个项目也并不一定可互换。表中带 \[源码\] 的 MCP、A2A、AG-UI、OpenTelemetry 等项，只表示在本地仓库快照里看到了对应的包或模块目录，未逐一运行验证，也不代表功能完整。
 
 **各项目覆盖了哪些层。**
 
-按上面的八层，把五个对象放进同一张矩阵，如图 25-1 所示。
+按上面的八层，把五个对象放进同一张矩阵，如图 26-1 所示。
 
-![图 25-1：构建 agent 的开源组件分层，以及各项目覆盖的组件](../images/agent-open-source-components/fig-01.svg)
+![图 26-1：构建 agent 的开源组件分层，以及各项目覆盖的组件](../images/agent-open-source-components/fig-01.svg)
 
-*图 25-1　构建 agent 的开源组件分层，以及各项目覆盖的组件。数据来源：第 25.3 至 25.8 节的源码与文档证据及各项目官方文档\[1\]\[19\]\[22\]\[31\]；灰色格表示该项目不覆盖、复用其他层，或本次调研未覆盖。*
+*图 26-1　构建 agent 的开源组件分层，以及各项目覆盖的组件。数据来源：第 25.3 至 26.8 节的源码与文档证据及各项目官方文档\[1\]\[19\]\[22\]\[31\]；灰色格表示该项目不覆盖、复用其他层，或本次调研未覆盖。*
 
-图 25-1 的行是 25.2.1 节的八层，列是五个对象：Claude Agent SDK、LangChain 加 LangGraph、MAF、DeepSeek Harness、Super-agent；每个格子写的是该项目在该层的主要机制。灰色格有三种含义：项目复用别的层（Super-agent 的模型接入与会话复用 Harness）、项目不自带（Super-agent 不自带 agent loop）、或本次调研未覆盖（LangChain 的可观测、Harness 的模型厂商覆盖范围）。图中盘点各项目覆盖的组件层，不描述依赖方向，因此没有绘制箭头；图 25-12 与图 25-15 分别展示 MAF 的内部分层与跨项目的组合方式。
+图 26-1 的行是 25.2.1 节的八层，列是五个对象：Claude Agent SDK、LangChain 加 LangGraph、MAF、DeepSeek Harness、Super-agent；每个格子写的是该项目在该层的主要机制。灰色格有三种含义：项目复用别的层（Super-agent 的模型接入与会话复用 Harness）、项目不自带（Super-agent 不自带 agent loop）、或本次调研未覆盖（LangChain 的可观测、Harness 的模型厂商覆盖范围）。图中盘点各项目覆盖的组件层，不描述依赖方向，因此没有绘制箭头；图 26-12 与图 26-15 分别展示 MAF 的内部分层与跨项目的组合方式。
 
 从图中可以读出三点。其一，Claude Agent SDK 的强项集中在第 3、4、5 层——现成的工具、权限引擎与会话，而第 2 层（loop）是闭源、不可改的；LangGraph 与 MAF 的强项集中在第 5、6 层——状态持久化与编排，而代码类工具与权限引擎要自己补。其二，Harness 覆盖的格子最多，但其状态为开发者预览\[32\]，覆盖面广不等于成熟。其三，Super-agent 是应用层，它的价值在第 6、8 层（事件触发与工单流转），而不在 loop。
 
-图的局限要说明：同一个组件在不同项目里粒度不同，例如“编排”一格，对 Claude Agent SDK 是子 agent，对 MAF 是完整的图式 Workflow，不能等同比较；图 25-1 也没有给出质量评分。图中 Claude Agent SDK 的“编排”格另写的 Workflow 工具，依据是子 agent 文档 \[12\]：TypeScript SDK 0.3.149 及之后提供该工具，用于协调大量 agent；按版本号 0.3.219 应具备，但本章未在 0.3.219 的包中检索验证其存在。
+图的局限要说明：同一个组件在不同项目里粒度不同，例如“编排”一格，对 Claude Agent SDK 是子 agent，对 MAF 是完整的图式 Workflow，不能等同比较；图 26-1 也没有给出质量评分。图中 Claude Agent SDK 的“编排”格另写的 Workflow 工具，依据是子 agent 文档 \[12\]：TypeScript SDK 0.3.149 及之后提供该工具，用于协调大量 agent；按版本号 0.3.219 应具备，但本章未在 0.3.219 的包中检索验证其存在。
 
-### 25.2.2 项目档案
+<a id="2522-项目档案"></a>
+
+### 26.2.2 项目档案
 
 **逐个项目档案。**
 
-下面对四类对象逐一说明：是什么、不是什么、状态与许可。AutoGen 已归档，不应新建项目，其继任者是 MAF，官方仓库 README 与迁移指南都写明了这一点\[26\]\[23\]；本章此后只在第 25.7 节说明二者的概念对应，不再展开 AutoGen 的内部机制。
+下面对四类对象逐一说明：是什么、不是什么、状态与许可。AutoGen 已归档，不应新建项目，其继任者是 MAF，官方仓库 README 与迁移指南都写明了这一点\[26\]\[23\]；本章此后只在第 26.7 节说明二者的概念对应，不再展开 AutoGen 的内部机制。
 
 **Claude Agent SDK。**
 
 **是什么。** 把 Claude Code 的能力作为库嵌入应用：内置工具、hooks、subagents、MCP、权限、会话、skills 与插件\[9\]。官方托管文档写明，SDK 启动并监督一个 `claude` CLI 子进程，该进程拥有 shell、工作目录和磁盘上的会话文件，一个会话对应一个子进程，通过 stdio 通信\[6\]。**\[文档\]**
 
-**不是什么。** 它不是把 agent loop 用 TS 或 Python 实现一遍的框架；loop 在随包分发的原生二进制里，两种语言的 SDK 源码都读不到 loop 本身（第 25.3 节详述）。它也不是 Anthropic 托管的服务：文档把 Managed Agents 作为由 Anthropic 托管 loop 的替代方案单独列出\[6\]\[9\]。
+**不是什么。** 它不是把 agent loop 用 TS 或 Python 实现一遍的框架；loop 在随包分发的原生二进制里，两种语言的 SDK 源码都读不到 loop 本身（第 26.3 节详述）。它也不是 Anthropic 托管的服务：文档把 Managed Agents 作为由 Anthropic 托管 loop 的替代方案单独列出\[6\]\[9\]。
 
 **状态与许可。** 本章选取的基线版本是 `@anthropic-ai/claude-agent-sdk@0.3.219`；调研时另解包了对照版 0.3.322，两者 patch 编号相差 103，不据此计算实际发布次数\[43\]。npm 包的 `package.json` 许可字段为 “SEE LICENSE IN README.md”，官方概览说明其受 Anthropic 商业条款约束，第三方产品不得提供 claude.ai 登录，须使用 API key\[9\]。Python 仓库带 MIT 许可文件\[38\]，但其内置 CLI 二进制不在该许可范围内（此点未在文档中逐条核实）。**\[源码\]\[文档\]**
 
@@ -189,7 +205,7 @@
 
 **Microsoft Agent Framework（MAF）。**
 
-官方概览称它是 Semantic Kernel 与 AutoGen 的直接继任者，主要部分为 Agents、Harness Agent、Workflows、Integrations，支持 .NET 与 Python，Go 处于 public preview\[22\]。迁移指南说明，AutoGen 以事件驱动 core 加高层 `Team` 为中心，MAF 则以类型化的图式 `Workflow` 为中心，并在 superstep 边界提供 checkpoint\[23\]\[24\]。本地快照 agent-framework-core 1.25.0，MIT 许可\[42\]。MAF 还带有包装 Claude Agent SDK 的 `agent-framework-claude` 适配包，它依赖 Python 版 `claude-agent-sdk`（第 25.7 节详述）。**\[文档\]\[源码\]**
+官方概览称它是 Semantic Kernel 与 AutoGen 的直接继任者，主要部分为 Agents、Harness Agent、Workflows、Integrations，支持 .NET 与 Python，Go 处于 public preview\[22\]。迁移指南说明，AutoGen 以事件驱动 core 加高层 `Team` 为中心，MAF 则以类型化的图式 `Workflow` 为中心，并在 superstep 边界提供 checkpoint\[23\]\[24\]。本地快照 agent-framework-core 1.25.0，MIT 许可\[42\]。MAF 还带有包装 Claude Agent SDK 的 `agent-framework-claude` 适配包，它依赖 Python 版 `claude-agent-sdk`（第 26.7 节详述）。**\[文档\]\[源码\]**
 
 **DeepSeek Harness 与 Super-agent。**
 
@@ -210,9 +226,11 @@
 | DeepSeek Harness | 1 至 8 大多有对应 | **开发者预览**\[32\] | MIT\[32\] | 当日 HEAD |
 | Super-agent | 6、8（应用层） | **研究原型**\[33\] | MIT | 当日 HEAD |
 
-怎么读：状态一列决定可用性。Harness 与 Super-agent 都带着明确的“会变动”或“非产品”信号，选型时可把它们作为设计参照或实验对象；将其设为默认方案之前，还需要验证适用条件。“主要覆盖的层”一列是本章对图 25-1 的概括（\[推断\]），不代表各层质量相同。
+怎么读：状态一列决定可用性。Harness 与 Super-agent 都带着明确的“会变动”或“非产品”信号，选型时可把它们作为设计参照或实验对象；将其设为默认方案之前，还需要验证适用条件。“主要覆盖的层”一列是本章对图 26-1 的概括（\[推断\]），不代表各层质量相同。
 
-### 25.2.3 按需选型与样本边界
+<a id="2523-按需选型与样本边界"></a>
+
+### 26.2.3 按需选型与样本边界
 
 **按需求选型的一页地图。**
 
@@ -228,15 +246,15 @@
 | 多 agent 工作流 | MAF 或 LangGraph | 都有显式编排与 checkpoint\[23\]\[24\]\[15\] | 是否需要 .NET 支持或 Python 生态 |
 | 完全掌控 loop 与 prompt | 直接用模型 API | 官方建议先从最简方案起步\[13\] | 自己写工具循环与压缩 |
 
-怎么读：前两行并不互斥。可以把 Claude Agent SDK 放进图节点里，由图管流程、由 SDK 管单个节点内的 agent 工作；这个组合没有被官方材料描述过，属 \[推断\]，风险将在第 25.10 节讨论。MAF 对 Claude Agent SDK 的包装是另一种组合方式，已在源码中看到。
+怎么读：前两行并不互斥。可以把 Claude Agent SDK 放进图节点里，由图管流程、由 SDK 管单个节点内的 agent 工作；这个组合没有被官方材料描述过，属 \[推断\]，风险将在第 26.10 节讨论。MAF 对 Claude Agent SDK 的包装是另一种组合方式，已在源码中看到。
 
 **为什么以 Claude Agent SDK 0.3.219 为深挖样本。**
 
 本章没有对各对象平均用力，而是把 Claude Agent SDK 0.3.219 作为被深挖的样本，其余项目提供对照，理由有三点。
 
-第一，**它代表一类典型选择：闭源 loop 加现成工具与权限。** 在图 25-1 里，它是第 2 层不可改、第 3 至第 5 层很完整的一类；采用这一类产品的团队，会遇到“边界在哪里、回调怎样接入、出问题该查哪一层”这类共性问题。把它研究清楚，对判断同类产品也有参考价值。
+第一，**它代表一类典型选择：闭源 loop 加现成工具与权限。** 在图 26-1 里，它是第 2 层不可改、第 3 至第 5 层很完整的一类；采用这一类产品的团队，会遇到“边界在哪里、回调怎样接入、出问题该查哪一层”这类共性问题。把它研究清楚，对判断同类产品也有参考价值。
 
-第二，**它在机制上最不透明。** LangGraph、MAF、Harness 的核心代码都可读，而 Claude Agent SDK 的 loop 是闭源二进制，TS 版又是压缩 bundle。越不透明，越需要把可观察的边界——进程边界、协议帧、反向请求——研究清楚，因此第 25.3 节篇幅最大。
+第二，**它在机制上最不透明。** LangGraph、MAF、Harness 的核心代码都可读，而 Claude Agent SDK 的 loop 是闭源二进制，TS 版又是压缩 bundle。越不透明，越需要把可观察的边界——进程边界、协议帧、反向请求——研究清楚，因此第 26.3 节篇幅最大。
 
 第三，**版本差距带来可核对的风险。** 基线 0.3.219 与调研时对照版 0.3.322 的 patch 编号相差 103，不代表发布了 103 次，CHANGELOG 记录了会影响 hooks、权限回调与后台子 agent 组合的缺陷\[39\]。另有两处文档与版本不一致需要显式处理：官方文档描述最新版，hook `onFailure`（0.3.317）、`permission_policy`（0.3.301）、`prewarm`（0.3.282）在 0.3.219 中不具备（依据 CHANGELOG 与 0.3.219 的 d.ts 推断，未在源码逐项检索）；子 agent 嵌套深度，0.3.217 的 CHANGELOG 记为默认 1，现行文档写默认 3，采用方应显式配置。
 
@@ -244,19 +262,23 @@
 
 - “agent 框架”混用了 workflow 与 agent 两种东西；归类依据是 Anthropic 的切分\[13\]。
 - 本章把构建 agent 的组件分为八层：模型接入、agent loop、工具与协议、权限·沙箱·审批、状态·会话·记忆、编排、可观测、对外集成；每层都有选择时要问的问题。
-- 图 25-1 的矩阵显示：Claude Agent SDK 强在第 3、4、5 层而 loop 闭源，LangGraph 与 MAF 强在第 5、6 层，Harness 覆盖面广但是预览版，Super-agent 是应用层。
+- 图 26-1 的矩阵显示：Claude Agent SDK 强在第 3、4、5 层而 loop 闭源，LangGraph 与 MAF 强在第 5、6 层，Harness 覆盖面广但是预览版，Super-agent 是应用层。
 - AutoGen 已归档，继任者是 MAF\[26\]\[23\]；Harness 为开发者预览，Super-agent 为研究原型\[32\]\[33\]。
 - 选型第一问是“要自己控制循环，还是要现成循环”；Claude Agent SDK 作为深挖样本，因为它代表“闭源 loop 加现成工具与权限”的一类。
 
 **证据与局限。**
 
-各对象的定位、状态与许可来自官方文档页面与仓库首页\[22\]\[26\]\[31\]\[32\]\[33\]及本地仓库的 LICENSE 文件，属 \[文档\] 或 \[源码\]。八层划分、覆盖矩阵的“主要覆盖层”以及“把 Claude Agent SDK 放进 LangGraph 节点”均属 \[推断\]，未验证。25.2.1 节表中带 \[源码\] 的 MCP、可观测、对外集成等项，依据是本地快照中的包或模块目录与 README 摘要，未读其实现，也未运行。LangChain 的观测平台（如其官方追踪服务）本次未调研，不能据此断言其不具备。图 25-1 的 Claude Agent SDK“编排”格中的 Workflow 工具只依据 \[12\] 的文档描述，未在 0.3.219 的包里逐项检索。许可只核对了 LICENSE 文件头部，未做法律层面解读；Super-agent 的性能数字未纳入本章。
+各对象的定位、状态与许可来自官方文档页面与仓库首页\[22\]\[26\]\[31\]\[32\]\[33\]及本地仓库的 LICENSE 文件，属 \[文档\] 或 \[源码\]。八层划分、覆盖矩阵的“主要覆盖层”以及“把 Claude Agent SDK 放进 LangGraph 节点”均属 \[推断\]，未验证。25.2.1 节表中带 \[源码\] 的 MCP、可观测、对外集成等项，依据是本地快照中的包或模块目录与 README 摘要，未读其实现，也未运行。LangChain 的观测平台（如其官方追踪服务）本次未调研，不能据此断言其不具备。图 26-1 的 Claude Agent SDK“编排”格中的 Workflow 工具只依据 \[12\] 的文档描述，未在 0.3.219 的包里逐项检索。许可只核对了 LICENSE 文件头部，未做法律层面解读；Super-agent 的性能数字未纳入本章。
 
-## 25.3 Claude Agent SDK 的组成与运行机制
+<a id="253-claude-agent-sdk-的组成与运行机制"></a>
+
+## 26.3 Claude Agent SDK 的组成与运行机制
 
 本章回答 Q2 与 Q3：这个 SDK 由哪些部分组成，一次 `query()` 调用从头到尾发生了什么，hooks、权限回调、自定义工具和会话持久化是怎样接进一个闭源子进程的。方法上，TS 的 `sdk.mjs` 是压缩 bundle，不能逐行读，所以以可读的 Python 实现解释机制，再用 `sdk.d.ts` 的类型和对 `sdk.mjs` 的字符串检索确认 0.3.219 的实际行为。凡是只对 Python 成立的细节，正文会明说。
 
-### 25.3.1 包、架构与一次 query 的过程
+<a id="2531-包架构与一次-query-的过程"></a>
+
+### 26.3.1 包、架构与一次 query 的过程
 
 **包与仓库的组成。**
 
@@ -290,25 +312,25 @@
 
 **总体架构。**
 
-如图 25-2 所示，一次调用涉及两个进程：应用进程（Node 或 Python）和 `claude` 原生子进程。
+如图 26-2 所示，一次调用涉及两个进程：应用进程（Node 或 Python）和 `claude` 原生子进程。
 
-![图 25-2：Claude Agent SDK 总体架构：SDK 是遥控器，loop 在子进程里](../images/agent-open-source-components/fig-02.svg)
+![图 26-2：Claude Agent SDK 总体架构：SDK 是遥控器，loop 在子进程里](../images/agent-open-source-components/fig-02.svg)
 
-*图 25-2　Claude Agent SDK 总体架构：SDK 是遥控器，loop 在子进程里。数据来源：Python 源码 `_internal/query.py` 与 `subprocess_cli.py`、TS 0.3.219 类型定义，以及官方托管文档\[6\]。*
+*图 26-2　Claude Agent SDK 总体架构：SDK 是遥控器，loop 在子进程里。数据来源：Python 源码 `_internal/query.py` 与 `subprocess_cli.py`、TS 0.3.219 类型定义，以及官方托管文档\[6\]。*
 
 图左侧是应用进程：`query()` 返回的 `Query` 对象（`AsyncGenerator` 加控制方法）、控制协议路由器（保存 hooks 回调表、`canUseTool`、SDK MCP 服务器和等待回包的请求表）、`Transport`（默认是子进程，可替换），以及调用方自己的业务回调。图右侧是闭源的 `claude` 二进制：agent loop、内置工具、权限引擎与 hooks 引擎、MCP 客户端、子 agent、会话 transcript 与沙箱，最后经 HTTPS 访问 Claude API。两进程之间有两条箭头：stdin 承载用户消息与控制请求，stdout 承载消息流与反向请求，都是按行分隔的 JSON。
 
-从图 25-2 可以读出三个要点。第一，模型调用、文件工具、Bash 都发生在子进程里，所以进程边界就是隔离边界。第二，双向 RPC 叠在同一条 stdio 流上，没有额外端口。托管文档也说子进程自身不监听网络端口，出站只需访问 `api.anthropic.com`\[6\]。第三，SDK 内部**始终使用流式输入模式**，即使调用方传的是字符串：Python 的 `_internal/client.py` 里 `Query(..., is_streaming_mode=True)` 带注释 “Always streaming internally (matching TypeScript SDK)”，原因是 agents、hooks 等较大的配置必须通过 `initialize` 请求下发，而不是命令行。**\[源码\]**
+从图 26-2 可以读出三个要点。第一，模型调用、文件工具、Bash 都发生在子进程里，所以进程边界就是隔离边界。第二，双向 RPC 叠在同一条 stdio 流上，没有额外端口。托管文档也说子进程自身不监听网络端口，出站只需访问 `api.anthropic.com`\[6\]。第三，SDK 内部**始终使用流式输入模式**，即使调用方传的是字符串：Python 的 `_internal/client.py` 里 `Query(..., is_streaming_mode=True)` 带注释 “Always streaming internally (matching TypeScript SDK)”，原因是 agents、hooks 等较大的配置必须通过 `initialize` 请求下发，而不是命令行。**\[源码\]**
 
 图的局限是它只画了数据通路，没有画失败路径；失败路径（子进程崩溃、控制请求超时）在 25.3.2 节的帧路由与 25.3.3 节的输入生命周期说明中展开。
 
 **一次 query() 的完整过程。**
 
-图 25-3 把整个生命周期画成时序图，下面按图中编号逐步展开。
+图 26-3 把整个生命周期画成时序图，下面按图中编号逐步展开。
 
-![图 25-3：一次 query() 的生命周期（时序）](../images/agent-open-source-components/fig-03.svg)
+![图 26-3：一次 query() 的生命周期（时序）](../images/agent-open-source-components/fig-03.svg)
 
-*图 25-3　一次 query() 的生命周期（时序）。数据来源：Python 源码 `_internal/client.py`、`_internal/query.py` 与 TS 0.3.219 的 `sdk.mjs` 字符串检索；图中“约 2 秒宽限后 kill”为简化画法，详见 25.3.1 节“一次 query() 的完整过程”中的关闭步骤。*
+*图 26-3　一次 query() 的生命周期（时序）。数据来源：Python 源码 `_internal/client.py`、`_internal/query.py` 与 TS 0.3.219 的 `sdk.mjs` 字符串检索；图中“约 2 秒宽限后 kill”为简化画法，详见 25.3.1 节“一次 query() 的完整过程”中的关闭步骤。*
 
 图中三条泳道依次是调用方代码、SDK（`Query` 与 `Transport`）、`claude` 子进程。①是 spawn，②是 `initialize`，③是写入用户消息，④是消息流，⑤是反向请求与回包，⑥是 `result`，⑦是等待与关闭。需要强调的是图下方的注记：Python 在 `Query` 内部有“run 结束判定”，TS 0.3.219 则存在过早关闭 stdin 的缺陷，0.3.284 才修复，25.3.3 节展开。
 
@@ -342,7 +364,9 @@ SDK 随后进入读循环，把 stdout 的每一行路由（3.5）。碰到 `res
 
 `close()` 的流程在两种语言里不同。TS 0.3.219 的传输层先结束 stdin；若进程仍存活，**2000 毫秒后发 SIGTERM，再过 5000 毫秒发 SIGKILL**（Windows 仅在 5000 毫秒后 SIGKILL）；此外进程退出时有 `exit` 钩子对遗留子进程发 SIGTERM。这是 `sdk.mjs` 中 `dxe=2000` 与两次 `setTimeout` 的组合。Python 的 `close()` 整段在 shielded cancel scope 内，逐级 terminate 与 kill，并有全局清理，防止孤儿进程。**\[源码\]**
 
-### 25.3.2 启动配置与双向控制协议
+<a id="2532-启动配置与双向控制协议"></a>
+
+### 26.3.2 启动配置与双向控制协议
 
 **命令行参数与 Options 的映射。**
 
@@ -389,11 +413,11 @@ SDK 随后进入读循环，把 stdout 的每一行路由（3.5）。碰到 `res
 
 **三类反向请求。**
 
-CLI 之所以“可被接入”，全部来自三类 `control_request`：权限、hook、MCP。图 25-4 概括了它们的触发点与回包。
+CLI 之所以“可被接入”，全部来自三类 `control_request`：权限、hook、MCP。图 26-4 概括了它们的触发点与回包。
 
-![图 25-4：CLI 反向请求 SDK 的三类接入点](../images/agent-open-source-components/fig-04.svg)
+![图 26-4：CLI 反向请求 SDK 的三类接入点](../images/agent-open-source-components/fig-04.svg)
 
-*图 25-4　CLI 反向请求 SDK 的三类接入点。数据来源：Python 源码 `_handle_control_request`、TS 0.3.219 的 `handleControlRequest` 字符串检索（`can_use_tool`、`hook_callback`、`mcp_message` 三个 subtype 均存在）。*
+*图 26-4　CLI 反向请求 SDK 的三类接入点。数据来源：Python 源码 `_handle_control_request`、TS 0.3.219 的 `handleControlRequest` 字符串检索（`can_use_tool`、`hook_callback`、`mcp_message` 三个 subtype 均存在）。*
 
 图中左侧的 `claude` 进程内含权限引擎与 hooks 引擎、MCP 客户端，三条箭头分别发往应用进程：`can_use_tool` 在权限引擎走到最后一步时发出，对应应用侧的 `canUseTool` 回调；`hook_callback` 在 hook 事件命中 matcher 时发出，按 `callback_id` 找到对应的函数；`mcp_message` 在 CLI 调用 `type:'sdk'` 的服务器时发出，交给进程内 MCP 服务器。回包统一为 `control_response`，回调抛出的异常会被包成 `subtype=error` 回给 CLI，不会打崩读循环。
 
@@ -415,7 +439,9 @@ CLI 之所以“可被接入”，全部来自三类 `control_request`：权限�
 
 在 0.3.219 的 `sdk.mjs` 中检出的 SDK 主动发送的 subtype 包括 `interrupt`、`set_permission_mode`、`set_model`、`mcp_status`、`mcp_reconnect`、`rewind_files`，`sdk.d.ts` 还定义了 `stop_task`、`mcp_set_servers`、`reload_plugins`、`get_context_usage` 等请求类型。它们对应 TS `Query` 对象上的方法与 Python `ClaudeSDKClient` 的 `interrupt`、`set_permission_mode`、`set_model`、`rewind_files`、`reconnect_mcp_server`、`toggle_mcp_server`、`stop_task`、`get_mcp_status`、`get_context_usage`。官方文档指出 `interrupt`、`setModel`、`setPermissionMode` 仅在流式输入模式可用\[7\]。**\[源码\]\[文档\]**
 
-### 25.3.3 输入生命周期、MCP 与持久化
+<a id="2533-输入生命周期mcp-与持久化"></a>
+
+### 26.3.3 输入生命周期、MCP 与持久化
 
 **何时关闭 stdin：一个难题。**
 
@@ -427,13 +453,13 @@ stdin 关闭等于告诉 CLI“不会再有输入”。但当配置了 hooks、S
 
 **进程内 MCP 桥。**
 
-自定义工具对应 25.3.2 节的第三类反向请求。图 25-5 展示完整路径。
+自定义工具对应 25.3.2 节的第三类反向请求。图 26-5 展示完整路径。
 
-![图 25-5：进程内 MCP 工具：CLI 把 JSON-RPC 经控制通道转给应用进程](../images/agent-open-source-components/fig-06.svg)
+![图 26-5：进程内 MCP 工具：CLI 把 JSON-RPC 经控制通道转给应用进程](../images/agent-open-source-components/fig-06.svg)
 
-*图 25-5　进程内 MCP 工具：CLI 把 JSON-RPC 经控制通道转给应用进程。数据来源：Python 源码 `_internal/sdk_mcp_bridge.py` 的模块 docstring 与 `query.py` 的 `_handle_sdk_mcp_request`；TS 侧以 0.3.219 的 `mcp_message` 字符串检索核对，并参考自定义工具文档\[3\]。*
+*图 26-5　进程内 MCP 工具：CLI 把 JSON-RPC 经控制通道转给应用进程。数据来源：Python 源码 `_internal/sdk_mcp_bridge.py` 的模块 docstring 与 `query.py` 的 `_handle_sdk_mcp_request`；TS 侧以 0.3.219 的 `mcp_message` 字符串检索核对，并参考自定义工具文档\[3\]。*
 
-从图 25-5 自上而下读：模型发出名为 `mcp__shop__…` 的 `tool_use`；CLI 的 MCP 客户端发现这个服务器配置是 `type:'sdk'`，因此**不 spawn 进程**；它把每条 JSON-RPC 包进 `control_request{subtype:'mcp_message', server_name, message}` 发到 SDK；SDK 的 `Query` 按 `server_name` 找到对应的桥，桥再通过 MCP 库的内存流传输把消息交给真正的 `mcp.server.Server`，由它分发 `tools/list`、`tools/call` 到应用侧的工具函数；响应按 JSON-RPC `id` 对号入座，回成 `{mcp_response}`。
+从图 26-5 自上而下读：模型发出名为 `mcp__shop__…` 的 `tool_use`；CLI 的 MCP 客户端发现这个服务器配置是 `type:'sdk'`，因此**不 spawn 进程**；它把每条 JSON-RPC 包进 `control_request{subtype:'mcp_message', server_name, message}` 发到 SDK；SDK 的 `Query` 按 `server_name` 找到对应的桥，桥再通过 MCP 库的内存流传输把消息交给真正的 `mcp.server.Server`，由它分发 `tools/list`、`tools/call` 到应用侧的工具函数；响应按 JSON-RPC `id` 对号入座，回成 `{mcp_response}`。
 
 Python 参考实现的几个边界值得记住。一，每个配置的 SDK 服务器在一个 `Query` 的生命周期内对应一个桥，运行一个会话，由第一条消息启动，随 `Query` 关闭。二，会话结束后（`Server.run` 返回），后续消息会得到带服务器名与原因的错误；只有新的 `initialize` 才会重启它，而 CLI 只对握手失败的服务器重发，**握手成功后又挂掉的服务器在本次 query 内一直不可用**，docstring 说明与 TS SDK 行为一致。三，服务器到客户端的通知被丢弃，sampling、elicitation、roots 请求被拒绝。四，未知服务器名返回 JSON-RPC 错误码 -32601，桥内异常返回 -32603，只让那一个请求失败。五，关闭时给服务器 5 秒（`SHUTDOWN_GRACE_SECONDS`）收尾。**\[源码\]**
 
@@ -459,11 +485,11 @@ const q = query({
 
 **会话与 SessionStore 双写。**
 
-会话数据由 CLI 写磁盘：`~/.claude/projects/<编码后的 cwd>/*.jsonl`，受 `CLAUDE_CONFIG_DIR` 影响\[4\]。会话文件只在创建它的机器上，跨主机恢复需要 `sessionStore` 或搬运文件\[4\]\[5\]。图 25-6 展示配置 `sessionStore` 之后的写入与恢复两条路径。
+会话数据由 CLI 写磁盘：`~/.claude/projects/<编码后的 cwd>/*.jsonl`，受 `CLAUDE_CONFIG_DIR` 影响\[4\]。会话文件只在创建它的机器上，跨主机恢复需要 `sessionStore` 或搬运文件\[4\]\[5\]。图 26-6 展示配置 `sessionStore` 之后的写入与恢复两条路径。
 
-![图 25-6：SessionStore 双写与恢复路径](../images/agent-open-source-components/fig-07.svg)
+![图 26-6：SessionStore 双写与恢复路径](../images/agent-open-source-components/fig-07.svg)
 
-*图 25-6　SessionStore 双写与恢复路径。数据来源：Python 源码 `transcript_mirror_batcher.py`、`session_resume.py`，TS 0.3.219 的 `sdk.d.ts`（`SessionStore` 类型与 `@alpha` 标注），以及官方 session-storage 文档\[5\]。*
+*图 26-6　SessionStore 双写与恢复路径。数据来源：Python 源码 `transcript_mirror_batcher.py`、`session_resume.py`，TS 0.3.219 的 `sdk.d.ts`（`SessionStore` 类型与 `@alpha` 标注），以及官方 session-storage 文档\[5\]。*
 
 图中上半是写入路径：子进程**先写本地 JSONL**，同时以 `transcript_mirror` 帧把同一批条目吐到 stdout；SDK 读循环把它交给 `TranscriptMirrorBatcher`，攒批后调用应用提供的 `SessionStore.append(key, entries)`。图中下半是恢复路径：`resume` 前 SDK 先调用 `load()`，把条目物化为一个临时的 JSONL，再让 `claude --resume` 读取这份临时文件。所以 store 是**镜像**而不是替代，这是官方文档“dual-write architecture”的含义\[5\]。
 
@@ -471,7 +497,9 @@ const q = query({
 
 恢复的细节：`materialize_resume_session` 在临时目录下建 `projects/<projectKey>/<sessionId>.jsonl`，把 `CLAUDE_CONFIG_DIR` 指向该临时目录，并复制认证文件使子进程能登录；若 store 实现了 `list_subkeys`，还会把子 agent 转录一并物化；`resume` 值必须是 UUID，否则不做物化，避免路径穿越；结束后清理临时目录。**\[源码\]** 另外，`sessionStore` 在 0.3.219 的 d.ts 中带 `@alpha`；CHANGELOG 记录该组合在 0.3.222 前丢失 `settings.json` 中的部分配置、0.3.224 前长路径会解析到别的会话目录\[39\]，使用时需注意。
 
-### 25.3.4 接口、消息模型与环境语义
+<a id="2534-接口消息模型与环境语义"></a>
+
+### 26.3.4 接口、消息模型与环境语义
 
 **两个入口：query() 与 ClaudeSDKClient / TS 的 Query 对象。**
 
@@ -507,15 +535,19 @@ const q = query({
 
 **证据与局限。**
 
-本章机制描述的主要来源是 Python 源码，**\[源码\]**；TS 侧的结论来自对压缩 `sdk.mjs` 的字符串检索与 `sdk.d.ts` 类型，覆盖的是被检索到的片段，不保证完整。TS 的初始化超时、参数中除 `--resume` 与 `permission-prompt-tool` 之外的逐项形式，只做了抽样，未逐一核实。关于 0.3.284 前 stdin 过早关闭的结论，根据是 CHANGELOG 记录加 0.3.219 中 `waitForFirstResult` 的逻辑，本章没有在 0.3.219 上复现，具体触发条件属 **\[推断\]**。图 25-3 把关闭流程简化为“约 2 秒宽限后 kill”，实际为 2 秒后 SIGTERM、再 5 秒后 SIGKILL。官方文档描述最新版，hook `onFailure`（0.3.317）、`permission_policy`（0.3.301）、`prewarm`（0.3.282）等在 0.3.219 中不具备，这是依据 CHANGELOG 与 d.ts 的推断，未逐项检索源码。
+本章机制描述的主要来源是 Python 源码，**\[源码\]**；TS 侧的结论来自对压缩 `sdk.mjs` 的字符串检索与 `sdk.d.ts` 类型，覆盖的是被检索到的片段，不保证完整。TS 的初始化超时、参数中除 `--resume` 与 `permission-prompt-tool` 之外的逐项形式，只做了抽样，未逐一核实。关于 0.3.284 前 stdin 过早关闭的结论，根据是 CHANGELOG 记录加 0.3.219 中 `waitForFirstResult` 的逻辑，本章没有在 0.3.219 上复现，具体触发条件属 **\[推断\]**。图 26-3 把关闭流程简化为“约 2 秒宽限后 kill”，实际为 2 秒后 SIGTERM、再 5 秒后 SIGKILL。官方文档描述最新版，hook `onFailure`（0.3.317）、`permission_policy`（0.3.301）、`prewarm`（0.3.282）等在 0.3.219 中不具备，这是依据 CHANGELOG 与 d.ts 的推断，未逐项检索源码。
 
-## 25.4 能力、权限与 0.3.219 版本专项
+<a id="254-能力权限与-03219-版本专项"></a>
 
-本章回答四个问题：本章选取的基线版本 `@anthropic-ai/claude-agent-sdk@0.3.219` 到底有哪些能力面；权限判定到底按什么顺序走、哪些坑最容易踩；它与当前最新的 0.3.322 差在哪里；以及采用方应当留在这个版本，还是升级、升到哪里。第 25.5 节会把这些结论落到具体的开发步骤上。
+## 26.4 能力、权限与 0.3.219 版本专项
+
+本章回答四个问题：本章选取的基线版本 `@anthropic-ai/claude-agent-sdk@0.3.219` 到底有哪些能力面；权限判定到底按什么顺序走、哪些坑最容易踩；它与当前最新的 0.3.322 差在哪里；以及采用方应当留在这个版本，还是升级、升到哪里。第 26.5 节会把这些结论落到具体的开发步骤上。
 
 需要先声明一个贯穿全章的前提：官方文档描述的是最新版 \[1\]\[11\]\[12\]，而本章的基线版本是 0.3.219。凡是文档提到的特性，是否存在于 0.3.219，必须回到 `sdk.d.ts` 或 CHANGELOG 去核对；本章的版本结论均按这个口径标注。
 
-### 25.4.1 版本画像与能力面
+<a id="2541-版本画像与能力面"></a>
+
+### 26.4.1 版本画像与能力面
 
 **0.3.219 的版本画像。**
 
@@ -531,11 +563,11 @@ const q = query({
 
 怎么读：两版的"主干"相同（`query()`、`tool()`、`createSdkMcpServer()`、`startup()` 都有），差距主要在类型面的增量和默认行为的调整。类型文件体积接近翻倍，主要来自新增的消息字段、设置类型和注释，不等于功能翻倍。
 
-如图 25-7 所示，本章把四组计数并排画出，每行独立缩放，只比较同一指标在两个版本间的相对差距。
+如图 26-7 所示，本章把四组计数并排画出，每行独立缩放，只比较同一指标在两个版本间的相对差距。
 
-![图 25-7：0.3.219 与 0.3.322 的类型面差距](../images/agent-open-source-components/fig-08.svg)
+![图 26-7：0.3.219 与 0.3.322 的类型面差距](../images/agent-open-source-components/fig-08.svg)
 
-*图 25-7　0.3.219 与 0.3.322 的类型面差距。数据来源：两个 npm 包内的 sdk.d.ts 计数与 claude-agent-sdk-typescript 仓库 CHANGELOG.md 的版本条目统计 \[39\]。*
+*图 26-7　0.3.219 与 0.3.322 的类型面差距。数据来源：两个 npm 包内的 sdk.d.ts 计数与 claude-agent-sdk-typescript 仓库 CHANGELOG.md 的版本条目统计 \[39\]。*
 
 图中四行分别是 Options 字段数、Query 方法数、hook 事件数和 `sdk.d.ts` 体积，条形为各版本数值；底部注记给出两版之间 CHANGELOG 的版本跨度。本章对 CHANGELOG 做了复核：0.3.220 至 0.3.322 共 103 个版本条目，其中以 "Fixed" 开头的条目 92 条、以 "Added" 开头的 98 条。结论是：类型面的绝对差距不大（6 个字段、3 个方法、2 个事件），真正的差距在 92 条缺陷修复和若干默认行为变化。局限是计数只覆盖类型声明，不包含运行时内部行为。
 
@@ -562,15 +594,17 @@ const q = query({
 
 hook 回调与 `canUseTool` 的签名是两条不同的路径，务必分清。`HookCallback` 的声明是 `(input: HookInput, toolUseID: string | undefined, options: { signal: AbortSignal }) => Promise<HookJSONOutput>`；`HookCallbackMatcher` 只有 `matcher?`、`hooks`、`timeout?`（单位秒）三个字段，没有 `onFailure` \[源码\]。`canUseTool` 的声明是 `(toolName, input, options) => Promise<PermissionResult | null>`，其中 `options` 含 `signal`、`suggestions`、`blockedPath`、`decisionReason`、`title`、`displayName`、`description`、`toolUseID`、`agentID`、`requestId`、`matchedAskRule`；`PermissionResult` 为 `{behavior:'allow', updatedInput?, updatedPermissions?, toolUseID?, decisionClassification?}` 或 `{behavior:'deny', message, interrupt?, ...}` \[源码\]。d.ts 注释说明：返回 `null` 仅限于调用方已经带外发送了 control_response（回显 `requestId`）之后，否则工具会无限期阻塞，因为权限提示没有挂起超时。
 
-### 25.4.2 权限判定与子 Agent
+<a id="2542-权限判定与子-agent"></a>
+
+### 26.4.2 权限判定与子 Agent
 
 **六步权限判定与常见坑。**
 
-官方权限文档给出的评估顺序是：hooks、deny 规则、ask 规则、权限模式、allow 规则、`canUseTool` \[11\]。如图 25-8 所示，一次工具调用从上到下依次经过六个关口，任何一步给出终局结果就不再往下走。
+官方权限文档给出的评估顺序是：hooks、deny 规则、ask 规则、权限模式、allow 规则、`canUseTool` \[11\]。如图 26-8 所示，一次工具调用从上到下依次经过六个关口，任何一步给出终局结果就不再往下走。
 
-![图 25-8：一次工具调用的六步权限判定](../images/agent-open-source-components/fig-05.svg)
+![图 26-8：一次工具调用的六步权限判定](../images/agent-open-source-components/fig-05.svg)
 
-*图 25-8　一次工具调用的六步权限判定。数据来源：官方权限文档 \[11\] 与 hooks 文档 \[1\]；0.3.219 的行为按 d.ts 与 CHANGELOG 核对，未做运行时验证。*
+*图 26-8　一次工具调用的六步权限判定。数据来源：官方权限文档 \[11\] 与 hooks 文档 \[1\]；0.3.219 的行为按 d.ts 与 CHANGELOG 核对，未做运行时验证。*
 
 图中六个方框依次是 Hooks、Deny 规则、Ask 规则、权限模式、Allow 规则和 `canUseTool`；右侧的说明列出每一步的特例：hook 的 allow 不会跳过后面的 deny 与 ask；deny 规则在 bypass 模式下仍然生效；`dontAsk` 下第六步被跳过、未预批准的调用直接拒绝。图下方的"常见坑"框是本节要展开的重点。结论是：**`canUseTool` 是最后一道、也是最容易被"遮蔽"的关口**。局限是图描述的是文档中的逻辑顺序，本章没有在 0.3.219 上用实验逐一验证每个分支。
 
@@ -579,7 +613,7 @@ hook 回调与 `canUseTool` 的签名是两条不同的路径，务必分清。`
 1.  **`allowedTools` 是预批准，不是白名单。** 它只在第五步让命中的工具免于提示；在 `bypassPermissions` 下，它对其他工具毫无约束 \[11\]。要真正禁用工具，用 `disallowedTools`；d.ts 注释明确写明，这些工具会被从模型上下文移除，即使本来允许也无法使用 \[源码\]。
 2.  **被前面步骤放行的调用不会到达 `canUseTool`。** 想审计全部调用，应在 PreToolUse hook 里做，而不是 `canUseTool` \[11\]。0.3.198 起，配置明显遮蔽回调时会发出运行时警告 `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED`（CHANGELOG 0.3.198；该字符串在 0.3.219 的 sdk.mjs 中可检出）。
 3.  **拒绝事件的可见性有限。** 0.3.219 的 d.ts 定义了 `system/permission_denied` 消息，覆盖 auto 分类器、`dontAsk`、无头 agent 自动拒绝和 deny 规则；注释同时写明，PreToolUse hook 的 deny 绕过 `canUseTool`，不在此事件覆盖范围内 \[源码\]。另外，`result.permission_denials` 在 0.3.269 之前会漏掉被路径型 deny 规则拦截的 Read、Edit、Write（CHANGELOG 0.3.269）。审计要同时看 hook 日志与该消息，不要只依赖 `permission_denials`。
-4.  **hook 抛错默认放行。** 官方文档称回调抛错时默认放行，仅发出信息消息；`onFailure: "block"` 需要 TS 0.3.317 以上 \[1\]。0.3.219 没有该字段，而 0.3.317 才新增"回调失败时在流中发警告"（CHANGELOG 0.3.317），据此推断 0.3.219 上 hook 失败既不阻断、也很可能没有告警。安全类 hook 必须自己 try/catch 并主动 deny（第 25.5 节 §25.5.2 给出写法）。
+4.  **hook 抛错默认放行。** 官方文档称回调抛错时默认放行，仅发出信息消息；`onFailure: "block"` 需要 TS 0.3.317 以上 \[1\]。0.3.219 没有该字段，而 0.3.317 才新增"回调失败时在流中发警告"（CHANGELOG 0.3.317），据此推断 0.3.219 上 hook 失败既不阻断、也很可能没有告警。安全类 hook 必须自己 try/catch 并主动 deny（第 26.5 节 §25.5.2 给出写法）。
 
 无人值守服务的推荐组合是 `allowedTools` 白名单加 `permissionMode: 'dontAsk'`，再用 `disallowedTools` 兜底；`bypassPermissions` 只用于隔离环境，且需要同时传 `allowDangerouslySkipPermissions: true` \[11\]。
 
@@ -591,7 +625,9 @@ hook 回调与 `canUseTool` 的签名是两条不同的路径，务必分清。`
 
 **深度默认值存在文档与 CHANGELOG 的不一致。** 0.3.217 的 CHANGELOG 写明"子 agent 默认不再嵌套生成（深度上限从 5 降为 1）"，同一条目还新增了并发上限 20；而现行文档写深度默认 3 \[12\]。两处都不是 0.3.219 的运行时观测，所以本章不判断哪个对，只给出做法：**显式设置 `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`**，并写入回归用例。
 
-### 25.4.3 版本差异、缺陷与升级决策
+<a id="2543-版本差异缺陷与升级决策"></a>
+
+### 26.4.3 版本差异、缺陷与升级决策
 
 **相对 0.3.322 缺少的能力。**
 
@@ -634,7 +670,7 @@ hook 回调与 `canUseTool` 的签名是两条不同的路径，务必分清。`
 | 11 | `includePartialMessages` 流被打断时缺 `message_stop`（0.3.287、0.3.290）；`commands_changed` 早于 `init`（0.3.287） | 流式 UI | 前端状态机容错 |
 | 12 | 磁盘写满致会话没存上且无提示（0.3.317 起有 `session_writes_lost`） | 长任务、小磁盘容器 | 监控磁盘，不依赖 SDK 告警 |
 
-怎么读：12 条中，1、2、3、5 会让**安全或审批逻辑静默失效**，应当优先处理；7、12 影响会话与数据；其余是体验类。两处需要保留：其一，“名为 `constructor`、`toString` 的服务器被静默丢弃（0.3.299）”容易被当作独立缺陷，但 CHANGELOG 原文限定的场景是 `prewarm()` 进程被 `SpareProcess.claim()` 之后，而 0.3.219 没有 `prewarm()`，所以该条在 0.3.219 上是否适用存疑（推断），本表不单列，仅在第 25.5 节建议避开保留词作预防；其二，第 7 条第一项的 `sessionStore`+`resume` 问题，只在使用外部 `SessionStore` 时才会触发，而 `sessionStore` 在 0.3.219 的 d.ts 里仍标 `@alpha`。
+怎么读：12 条中，1、2、3、5 会让**安全或审批逻辑静默失效**，应当优先处理；7、12 影响会话与数据；其余是体验类。两处需要保留：其一，“名为 `constructor`、`toString` 的服务器被静默丢弃（0.3.299）”容易被当作独立缺陷，但 CHANGELOG 原文限定的场景是 `prewarm()` 进程被 `SpareProcess.claim()` 之后，而 0.3.219 没有 `prewarm()`，所以该条在 0.3.219 上是否适用存疑（推断），本表不单列，仅在第 26.5 节建议避开保留词作预防；其二，第 7 条第一项的 `sessionStore`+`resume` 问题，只在使用外部 `SessionStore` 时才会触发，而 `sessionStore` 在 0.3.219 的 d.ts 里仍标 `@alpha`。
 
 **升级时会"悄悄变"的行为。**
 
@@ -656,13 +692,13 @@ hook 回调与 `canUseTool` 的签名是两条不同的路径，务必分清。`
 
 **升级决策树与判断方法。**
 
-如图 25-9 所示，决策从起点"使用 0.3.219"出发，先问是否同时用到后台子 agent 与 hooks、回调、SDK MCP；是则强烈建议升级并至少越过 0.3.284 与 0.3.321，否则继续问是否需要 `onFailure`、`permissionPrompts`、`prewarm` 等特性，最后问能否承担默认值变化的端到端回归。
+如图 26-9 所示，决策从起点"使用 0.3.219"出发，先问是否同时用到后台子 agent 与 hooks、回调、SDK MCP；是则强烈建议升级并至少越过 0.3.284 与 0.3.321，否则继续问是否需要 `onFailure`、`permissionPrompts`、`prewarm` 等特性，最后问能否承担默认值变化的端到端回归。
 
-![图 25-9：升级决策树（0.3.219 到较新版本）](../images/agent-open-source-components/fig-09.svg)
+![图 26-9：升级决策树（0.3.219 到较新版本）](../images/agent-open-source-components/fig-09.svg)
 
-*图 25-9　升级决策树（0.3.219 到较新版本）。数据来源：25.4.3 节的版本差异、缺陷与升级核对结果；决策阈值为本章的工程判断，非官方建议。*
+*图 26-9　升级决策树（0.3.219 到较新版本）。数据来源：25.4.3 节的版本差异、缺陷与升级核对结果；决策阈值为本章的工程判断，非官方建议。*
 
-图中菱形是判断节点，矩形是结论：三类终点分别是"强烈建议升级（至少越过 0.3.284 与 0.3.321）"、"升到含对应特性的版本（0.3.259 至 0.3.317）"、"升到较新版本并锁定（显式写 `permissionMode` 等）"，以及"留在 0.3.219（按第 25.5 节落地清单规避 12 条缺陷）"。箭头代表回答"是"或"否"后的去向。结论是：**触发条件越贴近 §25.4.3 的缺陷，升级越划算；回归成本越高，越应该选择"留下并规避"。** 局限是决策树是示意，版本区间（0.3.259 至 0.3.317）取的是 §25.4.3 中相关特性的引入版本范围，具体要升到哪一版需要按实际用到的特性决定。
+图中菱形是判断节点，矩形是结论：三类终点分别是"强烈建议升级（至少越过 0.3.284 与 0.3.321）"、"升到含对应特性的版本（0.3.259 至 0.3.317）"、"升到较新版本并锁定（显式写 `permissionMode` 等）"，以及"留在 0.3.219（按第 26.5 节落地清单规避 12 条缺陷）"。箭头代表回答"是"或"否"后的去向。结论是：**触发条件越贴近 §25.4.3 的缺陷，升级越划算；回归成本越高，越应该选择"留下并规避"。** 局限是决策树是示意，版本区间（0.3.259 至 0.3.317）取的是 §25.4.3 中相关特性的引入版本范围，具体要升到哪一版需要按实际用到的特性决定。
 
 判断方法可以落成四步。第一，**盘点实际用法**：单次还是流式输入、是否用后台子 agent、是否用外部 SessionStore、是否运行时开关 MCP、是否依赖 `permission_denials` 做审计。第二，**对照 §25.4.3 的触发条件**，命中几条就有几条缺陷风险。第三，**用 CHANGELOG 反查**：对每个想用的新特性 grep 引入版本，选能覆盖全部需要的最低版本，而不是直接追最新。第四，**升级前后都跑同一套回归**：权限基线（显式 `permissionMode`）、hook 是否生效（构造一次会被拦截的调用）、`result` 计数逻辑、成本统计、会话恢复，各留一个用例。
 
@@ -683,13 +719,17 @@ hook 回调与 `canUseTool` 的签名是两条不同的路径，务必分清。`
 - **\[推断\]**：0.3.219 上 hook 失败无告警、缺失能力表中各项在 0.3.219 确实不存在、各缺陷在 0.3.219 上确实触发，均依据 CHANGELOG 与 d.ts 推断，未在 0.3.219 的 sdk.mjs 中逐项检索，也未做任何运行时验证。
 - 0.3.322 的 `Options` 字段名未在本章逐项核对（仅核对了 `PreModelSwitch` 等 hook 事件名）；省略 `permissionMode` 与 `systemPrompt` 时 0.3.219 的实际默认行为未实测。
 
-## 25.5 基于 Claude Agent SDK 构建 agent：实践手册
+<a id="255-基于-claude-agent-sdk-构建-agent实践手册"></a>
 
-本章回答一个工程问题：开发者要在 `@anthropic-ai/claude-agent-sdk@0.3.219` 上构建 agent，应该先选哪一层，再按什么顺序一步步加能力，每一步最容易错在哪里。第 25.4 节已经解释了版本差距与权限机制，这里只在需要时引用结论。
+## 26.5 基于 Claude Agent SDK 构建 agent：实践手册
+
+本章回答一个工程问题：开发者要在 `@anthropic-ai/claude-agent-sdk@0.3.219` 上构建 agent，应该先选哪一层，再按什么顺序一步步加能力，每一步最容易错在哪里。第 26.4 节已经解释了版本差距与权限机制，这里只在需要时引用结论。
 
 全章的代码均为 TypeScript，类型按 0.3.219 的 `sdk.d.ts` 对照编写：`HookCallback`、`CanUseTool`、`PermissionResult`、`Options`、`SDKUserMessage` 均为该文件的导出类型 \[源码\]。**所有代码都没有实际运行过**，只做了与类型声明的人工对照；业务相关的函数（`db`、`ui`、`notifyUI` 等）是占位。
 
-### 25.5.1 层级选择与最小 Agent
+<a id="2551-层级选择与最小-agent"></a>
+
+### 26.5.1 层级选择与最小 Agent
 
 **先选层级。**
 
@@ -795,7 +835,9 @@ const shop = createSdkMcpServer({ name: "shop", version: "1.0.0", tools: [getOrd
 
 **常见错误**：`allowedTools` 写成 `get_order` 而非全名，工具被拒绝；服务器名用 `constructor`、`toString` 等保留词，CHANGELOG 记录其在特定场景下被静默丢弃（0.3.299，该场景限于 `prewarm()`，0.3.219 上是否适用未验证），统一加业务前缀即可规避；`withTimeout` 只是让调用方提前返回，底层查询仍在跑，需要同时取消底层请求；依赖运行时 `toggleMcpServer()` 开关 SDK 服务器，在 0.3.286 之前无法断开（CHANGELOG）。
 
-### 25.5.2 回调、子 Agent 与服务化
+<a id="2552-回调子-agent-与服务化"></a>
+
+### 26.5.2 回调、子 Agent 与服务化
 
 **第 3 步：hooks 拦截与审计。**
 
@@ -961,7 +1003,9 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 
 **常见错误**：把预热对象跨请求复用；`sessionStore` 的 `append` 不去重；工作目录路径过长（\>200 字符）时会话目录解析出错，0.3.224 才修复（CHANGELOG）；容器磁盘太小，0.3.219 没有 `session_writes_lost` 提示，会话丢了也无人知晓。
 
-### 25.5.3 安全、成本与可观测性
+<a id="2553-安全成本与可观测性"></a>
+
+### 26.5.3 安全、成本与可观测性
 
 **安全设计清单。**
 
@@ -978,7 +1022,7 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 | 审计 | PreToolUse hook 记录全部调用，同时接收 `system/permission_denied` 消息 \[源码\] | `canUseTool` 与 `permission_denials` 都有盲区 |
 | 租户隔离 | `settingSources: []`、独立 `CLAUDE_CONFIG_DIR` 与 `cwd`、`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` \[6\] | 租户间读到彼此的记忆与配置 |
 
-怎么读：这张表里的每一项都不依赖模型"听话"，而是靠配置与代码强制。第 25.4 节指出的四项静默失效缺陷（#1、#2、#3、#5）都落在"失败即拒绝"与"审计"两行，所以这两行不能省。
+怎么读：这张表里的每一项都不依赖模型"听话"，而是靠配置与代码强制。第 26.4 节指出的四项静默失效缺陷（#1、#2、#3、#5）都落在"失败即拒绝"与"审计"两行，所以这两行不能省。
 
 **成本与限额。**
 
@@ -996,7 +1040,9 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 
 最后一层是**缺失的信号**：0.3.219 没有 `session_writes_lost`（0.3.317）与 `startup_failure_reason`（0.3.274 引入）这类字段，磁盘写满、启动失败都需要自己从系统层监控。对每个会话至少记录 `session_id`、`total_cost_usd`、`num_turns`、`duration_ms`、`subtype` 和 `permission_denials` 数量，并与 hook 审计日志按 `tool_use_id` 关联。
 
-### 25.5.4 回归、反模式与落地清单
+<a id="2554-回归反模式与落地清单"></a>
+
+### 26.5.4 回归、反模式与落地清单
 
 **测试与回归策略。**
 
@@ -1004,7 +1050,7 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 
 1.  **纯函数单测**：hook 回调与工具 handler 都是普通函数，可以直接构造 `PreToolUse` 输入和一个 `AbortController().signal` 调用；用例至少包括越界路径、异常抛出（断言返回 deny）、`signal` 已取消。
 2.  **策略冒烟**：用便宜模型、低 `maxTurns` 与低 `maxBudgetUsd` 跑一组"必须被拦截"的 prompt（要求执行被禁命令、读越界文件），断言 `permission_denials` 或 hook 日志出现，且工具没有执行。
-3.  **默认值快照**：每次升级前后，把 `permissionMode`、`settingSources`、`systemPrompt` 行为、`result` 计数逻辑、成本统计做成固定用例；对应第 25.4 节 §25.4.3 的回归清单。
+3.  **默认值快照**：每次升级前后，把 `permissionMode`、`settingSources`、`systemPrompt` 行为、`result` 计数逻辑、成本统计做成固定用例；对应第 26.4 节 §25.4.3 的回归清单。
 4.  **故障注入**：让 hook 抛错、让 `canUseTool` 超时、中途 `close()`，断言没有挂起，也没有放行。
 5.  **长会话与恢复**：跑一次带后台子 agent 的流式会话，验证 hooks 在 `result` 之后仍然有效（缺陷 \#1）；跑一次 `sessionStore` 加 `resume`，验证 settings、hooks、`permissionMode` 都生效（缺陷 \#7）。
 
@@ -1039,7 +1085,7 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 | 10 | 成本核算用 `modelUsage` | 分模型口径；经验建议，理由未在源码验证 | 与账单对账 |
 | 11 | `package.json` 锁死 `0.3.219`（不用 `^`）；升级前跑 §25.4.3 的回归 | 迭代极快，默认行为会变 | CI 校验 lockfile |
 
-怎么读：11 条里前 5 条是"必须"，它们同时覆盖第 25.4 节列出的静默失效类缺陷；后 6 条按用到的功能取舍。
+怎么读：11 条里前 5 条是"必须"，它们同时覆盖第 26.4 节列出的静默失效类缺陷；后 6 条按用到的功能取舍。
 
 **本节小结。**
 
@@ -1057,11 +1103,15 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 - **\[推断\]**：测试与回归策略、安全清单中的"后果"、`modelUsage` 优于 `usage` 的理由、各缺陷在 0.3.219 上的实际触发，均为推断或经验建议。
 - **未验证**：全部代码未运行；没有对 0.3.219 做过运行时测试；Managed Agents 的细节本文未深入；hosting 文档给出的资源基线是起点而非实测值。
 
-## 25.6 LangChain 1.x 与 LangGraph
+<a id="256-langchain-1x-与-langgraph"></a>
+
+## 26.6 LangChain 1.x 与 LangGraph
 
 本章回答三个问题：LangChain 1.x 与 LangGraph 在代码层面如何分工；`create_agent` 的图和 middleware 钩子如何运转；LangGraph 的 Pregel 运行时如何做到状态持久化与人工介入。在概念映射与选型分析之后，6.11 通过开发一个 ALR 告警诊断 Agent，说明哪些能力可以复用 SDK，哪些业务职责需要自行设计。机制分析基于 2026-11-12 克隆的仓库快照与官方文档；新增实践是本书教学设计，相关 API 于同日对照官方文档核验，未执行模型请求或真实业务调用。
 
-### 25.6.1 包组成、Agent 图与运行时
+<a id="2561-包组成agent-图与运行时"></a>
+
+### 26.6.1 包组成、Agent 图与运行时
 
 **仓库与包的组成。**
 
@@ -1090,11 +1140,11 @@ const q = warm.query(userPrompt);     // WarmQuery.query 只能调用一次，�
 
 **create_agent 的图与 middleware 钩子。**
 
-如图 25-10 所示，`create_agent` 产生的图以 model 节点与 tools 节点构成核心循环，middleware 的各类 hook 分别挂在循环入口、模型调用前后与出口。
+如图 26-10 所示，`create_agent` 产生的图以 model 节点与 tools 节点构成核心循环，middleware 的各类 hook 分别挂在循环入口、模型调用前后与出口。
 
-![图 25-10：create_agent 图结构与 middleware](../images/agent-open-source-components/fig-11.svg)
+![图 26-10：create_agent 图结构与 middleware](../images/agent-open-source-components/fig-11.svg)
 
-*图 25-10　create_agent 图结构与 middleware。数据来源：LangChain 文档 \[20\]\[21\] 与 factory.py 的 add_node/add_edge 调用。*
+*图 26-10　create_agent 图结构与 middleware。数据来源：LangChain 文档 \[20\]\[21\] 与 factory.py 的 add_node/add_edge 调用。*
 
 图中 model 与 tools 两个节点之间的循环边表示：模型返回 tool call 就进入 tools，工具结果追加回 `messages` 后再回到 model；模型不再请求工具则走向出口。图的细节（如各 hook 节点的先后）以 factory.py 为准，图本身是示意，具体节点集合取决于传入了哪些 middleware。
 
@@ -1130,11 +1180,11 @@ agent = create_agent(
 
 **LangGraph 运行时。**
 
-LangGraph 的执行引擎是 Pregel；编译 StateGraph 或 `@entrypoint` 都得到 Pregel 实例 \[18\]。图 25-11 概括了它的循环与中断恢复路径。
+LangGraph 的执行引擎是 Pregel；编译 StateGraph 或 `@entrypoint` 都得到 Pregel 实例 \[18\]。图 26-11 概括了它的循环与中断恢复路径。
 
-![图 25-11：LangGraph Pregel 循环与中断恢复](../images/agent-open-source-components/fig-10.svg)
+![图 26-11：LangGraph Pregel 循环与中断恢复](../images/agent-open-source-components/fig-10.svg)
 
-*图 25-11　LangGraph Pregel 循环与中断恢复。数据来源：LangGraph 文档 \[16\]\[18\] 与 pregel/\_loop.py、main.py 的行号核对。*
+*图 26-11　LangGraph Pregel 循环与中断恢复。数据来源：LangGraph 文档 \[16\]\[18\] 与 pregel/\_loop.py、main.py 的行号核对。*
 
 图中主环对应 Plan、Execution、Update 三阶段 \[18\]：Plan 选出本步要运行的节点，Execution 并行执行，Update 把写入合并进 channel；执行期间的写入对其他节点不可见，到下一步才可见 \[18\]。这与 BSP 的“并发本地计算、通信、栅栏同步”三要素同构 \[29\]，文档也称其为 Pregel 风格的消息传递 \[17\]。图中的另一条支路表示 `interrupt()` 抛出 `GraphInterrupt`、写入 checkpoint 后返回，再由 `Command(resume=...)` 重新进入主环。
 
@@ -1150,7 +1200,9 @@ LangGraph 的执行引擎是 Pregel；编译 StateGraph 或 `@entrypoint` 都得
 
 **interrupt、Command 与 Send。** `interrupt()` 在节点内暂停图，把可 JSON 序列化的值交给调用方，必须有 checkpointer \[16\]。源码逻辑（`langgraph/types.py:913-1055`）是：取本节点内第 idx 次 interrupt 的计数；若 scratchpad 中已有第 idx 个 resume 值就直接返回；否则消耗当前 null resume 值；两者都没有则抛 `GraphInterrupt` \[源码\]。`Command(resume=...)` 的值经 `map_command`（`pregel/_io.py:56-78`）写成 `(NULL_TASK_ID, RESUME, value)`，`goto` 变成路由写入，`update` 变成普通 channel 写入 \[源码\]。无 checkpointer 时使用 `Command(resume=...)` 会抛 `RuntimeError`（`_loop.py:1022-1026`）；存在多个待处理 interrupt 时，resume 需用 interrupt id 映射指定（L1030 起）\[源码\]。`Send` 在条件边中按运行时条目数派发多个 worker，支持 map-reduce；`Command` 合并状态更新与路由（`update/goto/graph/resume`），子图可用 `Command.PARENT` \[17\]。
 
-### 25.6.2 工具执行、语言差异与能力映射
+<a id="2562-工具执行语言差异与能力映射"></a>
+
+### 26.6.2 工具执行、语言差异与能力映射
 
 **ToolNode 的并行与错误处理。**
 
@@ -1182,7 +1234,9 @@ LangGraph.js 与 Python 版并行存在，定位同样是构建可控、有状�
 
 有三处差异值得单独强调。其一，权限模型：Claude Agent SDK 有六步权限判定与权限模式 \[11\]，LangGraph 本身没有“权限”概念，审批完全是开发者用 interrupt 编写的流程。其二，状态归属：SDK 的转录由 CLI 子进程维护 \[4\]\[6\]，LangGraph 的状态是应用定义的 schema，字段、合并规则由 reducer 决定，这给了更大的自由度，也意味着开发者要自行设计状态膨胀的治理。其三，中断的实现代价：`canUseTool` 回调在同一次调用内等待用户，不因这一审批机制引入 LangGraph 式节点重入；`interrupt()` 则要保存状态并让当次调用返回，恢复时从节点开头重跑，开发者需要处理重入 \[16\]。两者调用外部写入时，都仍需处理重复请求和结果未知。上述差异是本章对两种设计取舍的推断，不是官方对比。
 
-### 25.6.3 适用边界与已知风险
+<a id="2563-适用边界与已知风险"></a>
+
+### 26.6.3 适用边界与已知风险
 
 **适用与不适用场景。**
 
@@ -1192,7 +1246,7 @@ LangGraph.js 与 Python 版并行存在，定位同样是构建可控、有状�
 
 **在组件分层中的位置。**
 
-对照图 25-1 的组件覆盖矩阵，LangChain + LangGraph 在“agent loop”“编排”“状态·会话·记忆”三层覆盖最强：loop 以图的形式可读可改，checkpoint 与 interrupt 提供持久化和人工介入原语。它在“权限·沙箱·审批”层只提供 interrupt 与 HumanInTheLoopMiddleware 这类原语，在“开箱即用的代码类工具”上弱于 Claude Agent SDK，这一判断来自 25.6.3 的源码观察与本章对图 25-14 的评级 \[推断\]。
+对照图 26-1 的组件覆盖矩阵，LangChain + LangGraph 在“agent loop”“编排”“状态·会话·记忆”三层覆盖最强：loop 以图的形式可读可改，checkpoint 与 interrupt 提供持久化和人工介入原语。它在“权限·沙箱·审批”层只提供 interrupt 与 HumanInTheLoopMiddleware 这类原语，在“开箱即用的代码类工具”上弱于 Claude Agent SDK，这一判断来自 25.6.3 的源码观察与本章对图 26-14 的评级 \[推断\]。
 
 **已知的坑。**
 
@@ -1204,7 +1258,9 @@ LangGraph.js 与 Python 版并行存在，定位同样是构建可控、有状�
 
 选型时还应区分“框架做什么”与“应用要自己做什么”。LangGraph 提供状态、调度、持久化与中断原语，但不提供编码 agent 所需的沙箱、文件系统权限与会话转录；这些要么靠 middleware 与工具自行搭建，要么在其上选用更高层的包，例如 JS README 提到的 Deep Agents（规划、子 agent、文件系统）\[27\]。如果工具、权限与审计已由 Claude Agent SDK 一侧承担，较稳妥的做法是把 LangGraph 限定在“跨步骤的流程编排与持久化”上，具体组合方式见后续的组合架构章节。
 
-### 25.6.4 ALR 告警诊断 Agent 实践
+<a id="2564-alr-告警诊断-agent-实践"></a>
+
+### 26.6.4 ALR 告警诊断 Agent 实践
 
 **实践：构建 ALR 告警诊断 Agent。**
 
@@ -1212,7 +1268,7 @@ LangGraph.js 与 Python 版并行存在，定位同样是构建可控、有状�
 
 **先定义这个 Agent 要交付什么。**
 
-沿用[第 14 章的 ALR 案例档案](../part3/02-context-engineering.md#alr-context-lifecycle)：输入是 `ALR-20260429-017`，本次运行是 `run_0429_017`，调查范围为 `prod/order-service`，观察窗为 2026-04-29 10:35–10:50（Asia/Shanghai）。第一阶段交付候选诊断草稿，包含来源引用、未决问题和下一步核验动作；第二阶段允许用户审阅草稿，在有效审批后创建跟进工单。报告完成、建单确认和通知送达分别记录。
+沿用[第 15 章的 ALR 案例档案](../part3/02-context-engineering.md#alr-context-lifecycle)：输入是 `ALR-20260429-017`，本次运行是 `run_0429_017`，调查范围为 `prod/order-service`，观察窗为 2026-04-29 10:35–10:50（Asia/Shanghai）。第一阶段交付候选诊断草稿，包含来源引用、未决问题和下一步核验动作；第二阶段允许用户审阅草稿，在有效审批后创建跟进工单。报告完成、建单确认和通知送达分别记录。
 
 本例有两条业务验收规则：E12 报告的 P95 从 210ms 升至 2.1s 仍是未核验候选，不能直接写成根因；Runbook v1 已退役，v2/v3 的当前适用性需要部署映射和 owner 核验，不能按更新时间选择。这些规则来自案例契约，需要开发者写进工具返回、输出契约和验收逻辑。
 
@@ -1440,7 +1496,7 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 业务服务必须在执行建单时重新校验审批主体、动作范围、草稿哈希、资源版本、有效期和当前授权。修改草稿或资源版本后，旧审批不能继续使用。`Command(resume=...)` 携带的是继续执行的数据，审批记录及其有效性仍需业务服务核验。
 
-`execute_followup` 还需要按固定 `operation_id` 实现创建与核验协议：重复执行查询同一 Operation；远端可能已成功但回执丢失时，先沿原 Operation 查询工单，确认后才返回。远端接口需支持幂等键或可靠的关联查询；缺少这些能力时，checkpoint 本身无法保证外部建单去重。ALR 教学结果中的 `INC-4821` 以确认回执为依据，模型文本或 checkpoint 都不能证明建单成功。通知若需发送，应作为单独的交付动作记录。这部分业务可靠性设计可对照[第 17 章的副作用与恢复](../part3/04-agent-runtime.md#failure-side-effects)。
+`execute_followup` 还需要按固定 `operation_id` 实现创建与核验协议：重复执行查询同一 Operation；远端可能已成功但回执丢失时，先沿原 Operation 查询工单，确认后才返回。远端接口需支持幂等键或可靠的关联查询；缺少这些能力时，checkpoint 本身无法保证外部建单去重。ALR 教学结果中的 `INC-4821` 以确认回执为依据，模型文本或 checkpoint 都不能证明建单成功。通知若需发送，应作为单独的交付动作记录。这部分业务可靠性设计可对照[第 18 章的副作用与恢复](../part3/04-agent-runtime.md#failure-side-effects)。
 
 **从示例到工程交付的验收。**
 
@@ -1472,21 +1528,25 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 **新增实践的证据范围**：6.11 使用的 `create_agent`、`ToolRuntime`、`ToolStrategy`、`StateGraph`、`interrupt`、`Command` 与 checkpointer 接口于 2026-11-12 对照官方文档核验。[[15]](#ref-15)[[16]](#ref-16)[[17]](#ref-17)[[19]](#ref-19)[[44]](#ref-44)[[45]](#ref-45)[[46]](#ref-46) ALR 的数据、代码组织、职责分工和验收场景均为本书教学设计；未执行模型请求，未接入真实指标、知识库、审批或工单系统，也未做依赖版本组合的运行兼容性验证。
 
-## 25.7 Microsoft Agent Framework（MAF）
+<a id="257-microsoft-agent-frameworkmaf"></a>
+
+## 26.7 Microsoft Agent Framework（MAF）
 
 本章回答：MAF 的定位与分层是什么；`Agent` 如何运行工具循环、三类 middleware 各包住哪一层；Workflow 如何用 superstep、checkpoint 与 `request_info` 组织多步流程；orchestrations 与各集成包提供了什么，其中 `agent-framework-claude` 如何包装 Claude Agent SDK；以及 MAF 与 LangGraph 的执行模型有何异同。
 
 关于前身需要先交代一次：AutoGen 的 GitHub 仓库 README 写明项目已归档，不再有 bug 修复、安全修复与新功能，仅作历史参考，官方继任者是 Microsoft Agent Framework \[26\]；微软同时提供了从 AutoGen 迁移到 MAF 的指南 \[23\]。因此新建项目不应以 AutoGen 为基础，本章其余部分一律以 MAF 作为这一谱系的代表。资料来自 2026-11-12 克隆的 agent-framework 仓库快照（`agent-framework-core` 1.25.0）与官方文档；没有运行过任何框架。
 
-### 25.7.1 定位、工具循环与中间件
+<a id="2571-定位工具循环与中间件"></a>
+
+### 26.7.1 定位、工具循环与中间件
 
 **定位与分层。**
 
-官方 Overview 说明 MAF 是 Semantic Kernel 与 AutoGen 的直接继任者，由同一团队创建，四个主要部分是 Agents、Harness Agent、Workflows 与 Integrations，语言含 .NET、Python 与 Go（Go 为 public preview）\[22\]。图 25-12 按 Python 仓库的实际目录整理了分层。
+官方 Overview 说明 MAF 是 Semantic Kernel 与 AutoGen 的直接继任者，由同一团队创建，四个主要部分是 Agents、Harness Agent、Workflows 与 Integrations，语言含 .NET、Python 与 Go（Go 为 public preview）\[22\]。图 26-12 按 Python 仓库的实际目录整理了分层。
 
-![图 25-12：MAF 分层](../images/agent-open-source-components/fig-13.svg)
+![图 26-12：MAF 分层](../images/agent-open-source-components/fig-13.svg)
 
-*图 25-12　MAF 分层。数据来源：MAF Overview \[22\] 与 agent-framework 仓库 Python 包目录 \[42\]；各层边界为示意。*
+*图 26-12　MAF 分层。数据来源：MAF Overview \[22\] 与 agent-framework 仓库 Python 包目录 \[42\]；各层边界为示意。*
 
 图中 Agent 层是对模型客户端、工具与 session 的封装；中间件分三类（见 25.7.1）；Workflow 层是显式图；最外层是集成包。快照中 `python/packages/` 下有 anthropic、azure 系、bedrock、claude、gemini、github_copilot、openai、ollama、mistral、mem0、qdrant、redis、a2a、ag-ui、devui、declarative、orchestrations 等数十个包 \[源码\]。读图时要记住：层与层之间是依赖关系而非运行时进程边界，MAF 当前聚焦单进程组合，分布式执行在迁移指南中被列为“planned”\[23\]。
 
@@ -1512,7 +1572,9 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 几个值得记住的细节。其一，早停有两种：`MiddlewareTermination` 是控制流异常，优雅终止（可携带 `result`），而 `MiddlewareFailure` 表示失败，二者在 docstring 中被明确对比（L88、L98、L125）\[源码\]。其二，`FunctionMiddleware` 的 docstring 要求“参数修复类 middleware 必须排在安全或策略类 middleware 之前”，因为在安全 middleware 处理之后再改参数会以 `MiddlewareFailure` 关闭式失败 \[源码\]。这是一条写进源码的顺序约束，与 Claude Agent SDK 中 hook 对 `updatedInput` 的处理思路相近但机制不同 \[1\]。其三，三类 middleware 都有装饰器形式（`agent_middleware`、`function_middleware`、`chat_middleware`，L1198-1264），并由 `categorize_middleware`（L2272）按类型分流 \[源码\]。与 LangChain 的六类 hook \[21\] 相比，MAF 的粒度是“包裹三层调用”，没有 before/after 节点；这是本章对两者形态的概括 \[推断\]。
 
-### 25.7.2 工作流、多 Agent 与集成
+<a id="2572-工作流多-agent-与集成"></a>
+
+### 26.7.2 工作流、多 Agent 与集成
 
 **Workflow：superstep、checkpoint 与人工介入。**
 
@@ -1566,15 +1628,17 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 怎么读：MAF 的 `FunctionTool` 被 `_function_tool_to_sdk_mcp_tool`（L658-720）转成进程内 MCP 工具，再通过 `create_sdk_mcp_server` 注册，与前文 SDK 的进程内 MCP 桥是同一机制 \[3\]\[源码\]。`approval_mode == "always_require"` 时先调用审批回调，被拒或无回调则返回拒绝文本、不执行；工具结果只回传 text，图片与音频被丢弃并告警；非 `FunctionTool`（如托管工具）不支持（L640-656）\[源码\]。另外 `ClaudeAgentOptions` 暴露了 `can_use_tool`、`hooks`、`setting_sources` 等 SDK 选项，`instructions` 映射为 `system_prompt`，运行期可调用 `set_model` 与 `set_permission_mode`（L721-744）\[源码\]。局限：这是 MAF 视角下对 SDK 的单向包装，MAF 的 checkpoint 与 Workflow 语义是否覆盖 Claude CLI 子进程内的状态，源码中没有证据；`resume` 只传 session id，转录仍由 SDK 管理 \[4\]（此点为推断）。
 
-### 25.7.3 迁移与执行模型比较
+<a id="2573-迁移与执行模型比较"></a>
+
+### 26.7.3 迁移与执行模型比较
 
 **从 AutoGen 到 MAF：概念演进。**
 
-对仍在维护 AutoGen 存量系统的读者，图 25-13 把迁移指南的差异整理成一张对照图，其余内容本章不再展开 AutoGen 的内部机制。
+对仍在维护 AutoGen 存量系统的读者，图 26-13 把迁移指南的差异整理成一张对照图，其余内容本章不再展开 AutoGen 的内部机制。
 
-![图 25-13：从 AutoGen（已归档）到 MAF：概念演进映射](../images/agent-open-source-components/fig-12.svg)
+![图 26-13：从 AutoGen（已归档）到 MAF：概念演进映射](../images/agent-open-source-components/fig-12.svg)
 
-*图 25-13　从 AutoGen（已归档）到 MAF：概念演进映射。数据来源：Microsoft Learn 迁移指南 \[23\] 与 microsoft/autogen README \[26\]。*
+*图 26-13　从 AutoGen（已归档）到 MAF：概念演进映射。数据来源：Microsoft Learn 迁移指南 \[23\] 与 microsoft/autogen README \[26\]。*
 
 图中左列（红色标题）是 AutoGen 0.7 的概念，右列（蓝色标题）是 MAF 的对应物，每个箭头表示“被谁取代或演化为”，共六对：事件驱动 core 加高层 Team 对应类型化的 Workflow；`AssistantAgent` 默认单轮工具调用（`max_tool_iterations=1`）对应默认多轮的 `Agent`；`FunctionTool` 包装对应 `@tool` 自动推断 schema 并新增托管工具；Team 没有内置 checkpoint 对应 `checkpoint_storage` 在 superstep 边界保存；嵌入式与实验性分布式 runtime 对应聚焦单进程组合；实验性 `GraphFlow`（控制流广播）对应受其启发的数据流 Workflow \[23\]。图底注记的“不变的部分”是围绕 model client 创建 agent、写 instructions、挂工具，函数工具、流式、多模态与 async 都被保留 \[23\]。结论是：迁移成本集中在 Team 到 Workflow 的改写与分布式 runtime 的缺口上，依赖分布式 runtime 的应用成本最高 \[23\]。图是对迁移指南的摘要，没有展开 API 细节，也没有验证迁移后的行为。
 
@@ -1607,11 +1671,15 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 **\[源码\]**：`Agent` 的类层次、`FunctionInvocationConfiguration` 默认值、三类 middleware 基类、runner、checkpoint、request_info、orchestrations 的类名、各集成包的 pyproject 与 README、claude 包的行号。**\[文档\]**：MAF 定位、迁移指南、checkpoint 与 HITL 页面，描述最新版，可能与快照版本有差异。**\[推断\]**：MAF 与 LangChain middleware 的粒度对比、MAF 与 LangGraph 在幂等要求上的差异、claude 包与 session 转录的关系。**未验证**：未运行任何框架；orchestrations 各模式的调度与终止逻辑只确认到类名与构件；middleware 的实际执行顺序、工具审批的字段名未逐项核对；论文只代表 2023 年设计。
 
-## 25.8 DeepSeek Harness 与 Super-agent
+<a id="258-deepseek-harness-与-super-agent"></a>
 
-本节只保留组件分层、接入成本与采用风险。运行时机制见[第 24 章](06-deepseek-harness.md)，事件授权与工单编排见[第 23 章](05-deepseek-superagent.md)。这里沿用 2026-11-11/12 读取的 HEAD 快照；第 23、24 章分别基于 `6337fc8`、`ce7073d`，不是同一提交，默认值或代码位置有差异时不能相互替代。所有样本只读，均未运行。
+## 26.8 DeepSeek Harness 与 Super-agent
 
-### 25.8.1 定位与选型边界
+本节只保留组件分层、接入成本与采用风险。运行时机制见[第 25 章](06-deepseek-harness.md)，事件授权与工单编排见[第 24 章](05-deepseek-superagent.md)。这里沿用 2026-11-11/12 读取的 HEAD 快照；第24、25章分别基于 `6337fc8`、`ce7073d`，不是同一提交，默认值或代码位置有差异时不能相互替代。所有样本只读，均未运行。
+
+<a id="2581-定位与选型边界"></a>
+
+### 26.8.1 定位与选型边界
 
 | 组件 | 本次样本的版本与状态 | 采用时需要补齐的能力 |
 | --- | --- | --- |
@@ -1622,15 +1690,19 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 三个对象解决的问题不同：Claude Agent SDK 把应用接到现成的 Agent 进程；Harness 让采用方控制可替换的运行时；Super-agent 在运行时上组织外部事件与授权。选择 Harness 不会自动得到请求级业务授权，选择 Super-agent 也不会自动得到强执行隔离。运行时组成与边界见 [24.2 节](06-deepseek-harness.md#242-架构组成)、[24.4 节](06-deepseek-harness.md#246-安全与权限)；原型的弱隔离与授权范围见 [23.4 节](05-deepseek-superagent.md#236-安全与授权)。
 
-### 25.8.2 接入方式与组件组合
+<a id="2582-接入方式与组件组合"></a>
+
+### 26.8.2 接入方式与组件组合
 
 **需要控制运行时扩展。** 先评估 Profile、Bundle 和插件树的装配成本，再决定是否替换循环或工具实现；机制索引见 [24.6.1 节的插件开发](06-deepseek-harness.md#2481-写一个插件)与[同节的组合定制](06-deepseek-harness.md#2482-定制-profilebundle-与-preset)。不要把 `guard` 包当作审批或沙箱：它的重复调用与超时提醒不能替代执行前的权限裁决。工具与沙箱的执行次序见 [24.3 节](06-deepseek-harness.md#245-agent-回合处理时序)、[24.4 节](06-deepseek-harness.md#246-安全与权限)。
 
 **需要由应用进程驱动 Agent。** Harness 提供 TS/Node 与 Python SDK，采用子进程加 stdio JSON-RPC；Python SDK 要求显式提供 `dsh_home` 或子进程的非空 `DSH_HOME`，以免测试、多租户进程意外使用真实用户的状态目录。它与 Claude Agent SDK 的形态相近，但运行时循环的可替换边界不同 \[6\]\[38\]。采用方仍需验证协议版本、反向审批和 stdout 帧纪律；日志不能污染协议通道。
 
-**需要监听事件并形成工作单元。** 使用 Super-agent 的授权与执行分离思路，把请求判定、授权凭证、工单和会话映射放在应用层。领域对象与数据流见 [23.2 节](05-deepseek-superagent.md#233-核心对象与领域模型)，任务分派见 [23.3 节](05-deepseek-superagent.md#235-任务处理时序)，失败与恢复见 [23.5 节](05-deepseek-superagent.md#237-可靠性与恢复)。Worker 目录和命令包装不构成 OS 隔离，提示词纪律也不能替代宿主权限约束。不要把第 23 章的机制说明当作本节较新 HEAD 的逐项验证。
+**需要监听事件并形成工作单元。** 使用 Super-agent 的授权与执行分离思路，把请求判定、授权凭证、工单和会话映射放在应用层。领域对象与数据流见 [23.2 节](05-deepseek-superagent.md#233-核心对象与领域模型)，任务分派见 [23.3 节](05-deepseek-superagent.md#235-任务处理时序)，失败与恢复见 [23.5 节](05-deepseek-superagent.md#237-可靠性与恢复)。Worker 目录和命令包装不构成 OS 隔离，提示词纪律也不能替代宿主权限约束。不要把第 24 章的机制说明当作本节较新 HEAD 的逐项验证。
 
-### 25.8.3 与 Claude Agent SDK 的选择依据
+<a id="2583-与-claude-agent-sdk-的选择依据"></a>
+
+### 26.8.3 与 Claude Agent SDK 的选择依据
 
 | 维度 | Claude Agent SDK | DeepSeek Harness | Super-agent |
 | --- | --- | --- | --- |
@@ -1648,23 +1720,27 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 
 **采用边界。** 开源循环、MIT 许可和活跃社区都不能证明生产就绪。两个项目仍处于预览或研究阶段；准备采用时，先验证执行器隔离、敏感凭据与状态目录边界，再验证版本锁定、失败恢复和回归成本。本章没有实测收益数据。
 
-## 25.9 横向对比：机制、默认行为与成熟度
+<a id="259-横向对比机制默认行为与成熟度"></a>
 
-前面各节分别拆解了五个对象：Claude Agent SDK、LangChain/LangGraph、MAF、DeepSeek Harness 与 Super-agent。本章把它们放在同一套维度下比较，回答 Q6：它们在机制上有何异同，哪些差异会在落地时真正造成影响。比较的前提要先说清：这些对象不在同一层（见图 25-1），所以“谁更强”没有意义，有意义的是“同一个需求落到各自身上，要自己补什么”。AutoGen 已归档（见第 25.7 节引言），不再单列；从 AutoGen 迁移而来的差异只在 §25.9.1 提一句。
+## 26.9 横向对比：机制、默认行为与成熟度
 
-### 25.9.1 比较口径、机制与默认行为
+前面各节分别拆解了五个对象：Claude Agent SDK、LangChain/LangGraph、MAF、DeepSeek Harness 与 Super-agent。本章把它们放在同一套维度下比较，回答 Q6：它们在机制上有何异同，哪些差异会在落地时真正造成影响。比较的前提要先说清：这些对象不在同一层（见图 26-1），所以“谁更强”没有意义，有意义的是“同一个需求落到各自身上，要自己补什么”。AutoGen 已归档（见第 26.7 节引言），不再单列；从 AutoGen 迁移而来的差异只在 §25.9.1 提一句。
+
+<a id="2591-比较口径机制与默认行为"></a>
+
+### 26.9.1 比较口径、机制与默认行为
 
 **比较维度与评级方法。**
 
 本章取七个维度：loop 是否可读可改、开箱即用的代码类工具、权限与审批、持久化与恢复、多 agent 编排、主动事件触发、成熟度与维护状态。选这七个，是因为它们对应采用方最常遇到的七类决策：能不能改行为、要不要自己写文件与命令工具、怎么管住它、断了怎么续、怎么拆任务、能不能被事件唤醒、敢不敢依赖。
 
-评级分三档：强、部分、弱或无，另有“不适用”（Super-agent 的前两列，因其复用 Harness）。**评级是本章基于证据做出的判断，不是任何一方的官方评分**，而且只反映框架自身是否内置，不反映生态里是否有第三方补充件。如图 25-14所示：
+评级分三档：强、部分、弱或无，另有“不适用”（Super-agent 的前两列，因其复用 Harness）。**评级是本章基于证据做出的判断，不是任何一方的官方评分**，而且只反映框架自身是否内置，不反映生态里是否有第三方补充件。如图 26-14所示：
 
-![图 25-14：能力对照矩阵](../images/agent-open-source-components/fig-18.svg)
+![图 26-14：能力对照矩阵](../images/agent-open-source-components/fig-18.svg)
 
-*图 25-14　能力对照矩阵。数据来源：第 25.3 至 25.8 节的源码、文档与 CHANGELOG 证据；评级为本章判断。*
+*图 26-14　能力对照矩阵。数据来源：第 25.3 至 26.8 节的源码、文档与 CHANGELOG 证据；评级为本章判断。*
 
-图 25-14 为 5 个项目（行）乘 7 个维度（列）的矩阵：实心圆为强，半圆为部分，空心红圈为弱或无，破折号为不适用；图下方脚注说明依据与不确定性，评级属示意性判断。读这张图时有四点值得注意。第一，Claude Agent SDK 在“代码类工具”和“权限”两列是强项，在“loop 可读可改”一列是弱项：这两个事实来自同一个原因，即 loop 与工具、权限引擎一起封在闭源二进制里 \[9\]\[43\]。第二，LangChain/LangGraph、MAF、Harness 在 loop 一列都是强项；其中 LangChain/LangGraph 与 MAF 在“开箱即用代码工具”一列只是部分，也就是说开放的 loop 并不自带一个会写代码的 agent，而 Harness 在这一列评为强，依据是它自带工具管线与沙箱（第 25.8 节）。第三，这张矩阵按本章样本及应用定位评判“主动事件触发”：Super-agent 将外部事件受理与调度作为核心，其他样本仍需结合业务入口装配；这不排除框架的扩展能力。Super-agent 建在 Harness 之上，且自述是研究原型 \[33\]。第四，成熟度一列只有 Claude Agent SDK 与 LangChain/LangGraph 评为强，但仍带限定：Claude Agent SDK 虽已商用，版本迭代极快，被研究的 0.3.219 与调研时对照版 0.3.322 存在版本差异（第 25.4 节）；MAF 评为部分，因部分集成包仍是 pre-release；Harness 是 developer preview \[32\]，Super-agent 是原型 \[33\]，两者评为弱。
+图 26-14 为 5 个项目（行）乘 7 个维度（列）的矩阵：实心圆为强，半圆为部分，空心红圈为弱或无，破折号为不适用；图下方脚注说明依据与不确定性，评级属示意性判断。读这张图时有四点值得注意。第一，Claude Agent SDK 在“代码类工具”和“权限”两列是强项，在“loop 可读可改”一列是弱项：这两个事实来自同一个原因，即 loop 与工具、权限引擎一起封在闭源二进制里 \[9\]\[43\]。第二，LangChain/LangGraph、MAF、Harness 在 loop 一列都是强项；其中 LangChain/LangGraph 与 MAF 在“开箱即用代码工具”一列只是部分，也就是说开放的 loop 并不自带一个会写代码的 agent，而 Harness 在这一列评为强，依据是它自带工具管线与沙箱（第 26.8 节）。第三，这张矩阵按本章样本及应用定位评判“主动事件触发”：Super-agent 将外部事件受理与调度作为核心，其他样本仍需结合业务入口装配；这不排除框架的扩展能力。Super-agent 建在 Harness 之上，且自述是研究原型 \[33\]。第四，成熟度一列只有 Claude Agent SDK 与 LangChain/LangGraph 评为强，但仍带限定：Claude Agent SDK 虽已商用，版本迭代极快，被研究的 0.3.219 与调研时对照版 0.3.322 存在版本差异（第 26.4 节）；MAF 评为部分，因部分集成包仍是 pre-release；Harness 是 developer preview \[32\]，Super-agent 是原型 \[33\]，两者评为弱。
 
 **机制对照：同一件事在各框架里怎么做。**
 
@@ -1679,35 +1755,37 @@ def resume_followup(graph, thread_id: str, approval_ref: str):
 | 子任务隔离 | 子 agent，上下文隔离，只回最终消息 \[12\] | 子图、`Send` 扇出 \[17\] | orchestrations 与 workflow 的 executor \[22\] | `subagent`，默认深度 1、活跃子数 8 \[源码\] |
 | 上下文压缩 | CLI 内置自动压缩，`PreCompact` hook \[10\] | `summarization`、`context_editing` middleware \[20\] | `_compaction` 模块 \[源码\] | `compaction`，阈值 0.8、保留 0.16 \[源码\] |
 
-怎么读这张表：同一行里，Claude Agent SDK 给的是“回调点”，LangChain 给的是“可组合的中间件”，Harness 给的是“事件”。MAF 的 `ChatMiddleware` 与 `FunctionMiddleware` 与 LangChain 的中间件相近（第 25.7 节分 agent、function、chat 三层）。这些做法表达力接近，差别在于谁拥有主动权：回调是调用方的函数被框架调用，中间件是调用方代码参与框架的构图，事件则让插件和核心处在同一层。这决定了想改变默认行为时的难度：在 Claude Agent SDK 里，改不了的就是改不了；在开放 loop 的框架里，可以替换整个环节，但也要为替换的正确性负责。
+怎么读这张表：同一行里，Claude Agent SDK 给的是“回调点”，LangChain 给的是“可组合的中间件”，Harness 给的是“事件”。MAF 的 `ChatMiddleware` 与 `FunctionMiddleware` 与 LangChain 的中间件相近（第 26.7 节分 agent、function、chat 三层）。这些做法表达力接近，差别在于谁拥有主动权：回调是调用方的函数被框架调用，中间件是调用方代码参与框架的构图，事件则让插件和核心处在同一层。这决定了想改变默认行为时的难度：在 Claude Agent SDK 里，改不了的就是改不了；在开放 loop 的框架里，可以替换整个环节，但也要为替换的正确性负责。
 
 **默认行为差异：跨框架时最容易踩的坑。**
 
 机制相似并不意味着默认行为一致。有几处默认值的差别，会让同样的“让 agent 调用工具”在不同框架里表现不同。
 
-**工具循环是否自动继续。** Claude Agent SDK 与 LangChain 的 `create_agent` 默认都循环到模型不再调用工具为止 \[10\]\[19\]；MAF 的 `Agent` 默认也是多轮（第 25.7 节）。从 AutoGen（前身）迁移到 MAF 时，工具调用轮次的默认值不同，应按迁移指南核对 \[23\]。
+**工具循环是否自动继续。** Claude Agent SDK 与 LangChain 的 `create_agent` 默认都循环到模型不再调用工具为止 \[10\]\[19\]；MAF 的 `Agent` 默认也是多轮（第 26.7 节）。从 AutoGen（前身）迁移到 MAF 时，工具调用轮次的默认值不同，应按迁移指南核对 \[23\]。
 
-**权限默认值。** Claude Agent SDK 在 0.3.286 之后省略 `permissionMode` 时由 Claude Code 自行决定，会读取 settings 的 `defaultMode`，不同环境起点可能不同（第 25.4 节）；0.3.219 在这一点上的默认行为本章没有实测，所以结论是所有环境都显式传值。Harness 的沙箱默认 `read-only`、审批只有 ask 与 never（第 25.8 节）。
+**权限默认值。** Claude Agent SDK 在 0.3.286 之后省略 `permissionMode` 时由 Claude Code 自行决定，会读取 settings 的 `defaultMode`，不同环境起点可能不同（第 26.4 节）；0.3.219 在这一点上的默认行为本章没有实测，所以结论是所有环境都显式传值。Harness 的沙箱默认 `read-only`、审批只有 ask 与 never（第 26.8 节）。
 
-**系统提示词。** Python 的 Claude Agent SDK 在 `system_prompt=None` 时传空的 system prompt，不会自动使用 Claude Code 的默认提示词；要保留默认能力，需要显式使用 `preset` 加 `append`（第 25.3 节与第 25.5 节）。TS 侧要显式写出 preset，也是同一原因。
+**系统提示词。** Python 的 Claude Agent SDK 在 `system_prompt=None` 时传空的 system prompt，不会自动使用 Claude Code 的默认提示词；要保留默认能力，需要显式使用 `preset` 加 `append`（第 26.3 节与第 26.5 节）。TS 侧要显式写出 preset，也是同一原因。
 
 **环境变量语义。** TS 的 `env` 选项是替换整个子进程环境，Python 是合并 \[12\]；忘记展开 `process.env` 会让子进程丢失 `PATH`。
 
-这四处的共同点是：它们不是 bug，而是各框架对“默认应该多自动、多保守”的不同取舍。落地时的对策也一致：把所有依赖默认值的选项显式写出来，并在升级时回归（第 25.4 节 §25.4.3）。
+这四处的共同点是：它们不是 bug，而是各框架对“默认应该多自动、多保守”的不同取舍。落地时的对策也一致：把所有依赖默认值的选项显式写出来，并在升级时回归（第 26.4 节 §25.4.3）。
 
-### 25.9.2 状态恢复、成熟度与风险
+<a id="2592-状态恢复成熟度与风险"></a>
+
+### 26.9.2 状态恢复、成熟度与风险
 
 **状态与恢复：三种不同的哲学。**
 
 三类持久化思路值得单独比较，因为它们决定了采用方怎么实现“断点续跑”和“审计”。
 
-**以文件为中心（Claude Agent SDK）。** CLI 总是先写本地 JSONL，SDK 只是在此基础上提供读写与镜像 \[4\]\[5\]。恢复时由 CLI 读取 JSONL。好处是简单、与 Claude Code 行为一致；限制是跨主机恢复依赖调用方自行提供 `sessionStore`，并且 0.3.219 上有会话相关的已知缺陷（第 25.4 节缺陷 7）。
+**以文件为中心（Claude Agent SDK）。** CLI 总是先写本地 JSONL，SDK 只是在此基础上提供读写与镜像 \[4\]\[5\]。恢复时由 CLI 读取 JSONL。好处是简单、与 Claude Code 行为一致；限制是跨主机恢复依赖调用方自行提供 `sessionStore`，并且 0.3.219 上有会话相关的已知缺陷（第 26.4 节缺陷 7）。
 
 **以图状态为中心（LangGraph、MAF workflow）。** 每个 superstep 结束写 checkpoint，恢复就是“从某个 checkpoint 继续”，还能做时间旅行 \[15\]\[24\]。代价是 `interrupt()` 会让节点重新执行，需要节点幂等 \[16\]，checkpoint 会累积存储成本 \[15\]。
 
-**以事件日志为中心（Harness）。** “model-visible means logged”：每次模型请求必须能从日志重建，所以恢复和审计是同一件事（第 25.8 节）。代价是所有新增的模型可见输入都要先定义会话事件，扩展有纪律成本。
+**以事件日志为中心（Harness）。** “model-visible means logged”：每次模型请求必须能从日志重建，所以恢复和审计是同一件事（第 26.8 节）。代价是所有新增的模型可见输入都要先定义会话事件，扩展有纪律成本。
 
-三者并不互斥。第 25.10 节（§25.10.2）的组合架构里，编排状态放 checkpointer，agent 对话放 SDK 的会话，是把“图状态”与“文件状态”分开存放的做法。
+三者并不互斥。第 26.10 节（§25.10.2）的组合架构里，编排状态放 checkpointer，agent 对话放 SDK 的会话，是把“图状态”与“文件状态”分开存放的做法。
 
 **成熟度与维护风险。**
 
@@ -1736,21 +1814,25 @@ AutoGen 已归档，不再修复 bug 与安全问题，继任者是 MAF \[26\]\[
 
 本章评级与“推断”标注的内容是本章的判断；机制对照来自前文各节的源码与文档证据。`wrap_model_call` 与 Claude hook 的对应、MAF 与 Claude 在上下文压缩上的细节差异等未逐项核对源码，已标推断。成熟度来自各仓库 README 自述与本地仓库版本，未做社区活跃度或缺陷率的量化。没有运行任何框架，所有行为描述都不包含运行时验证。
 
-## 25.10 选型与组合建议
+<a id="2510-选型与组合建议"></a>
+
+## 26.10 选型与组合建议
 
 本节把前九节的证据收束为面向采用方的选型与组合建议，回答 Q5 与 Q6 的落点。本章没有任何采用方的业务细节与负载数据，所以建议以“条件—动作”的形式给出，而不是唯一答案；示例默认采用方使用 TypeScript，并选取 `@anthropic-ai/claude-agent-sdk@0.3.219` 作为基线版本。凡属设计建议、尚未做过 PoC 的内容，都会明确标注。
 
-### 25.10.1 采用条件与场景选择
+<a id="25101-采用条件与场景选择"></a>
+
+### 26.10.1 采用条件与场景选择
 
 **采用 Claude Agent SDK 时先做的三件事。**
 
 不论后面选哪条路线，只要采用 Claude Agent SDK，下面三件事成本低、收益确定，建议先做。
 
-**第一，把所有依赖默认值的选项显式写出来。** 包括 `permissionMode`、`settingSources`、`systemPrompt`（TS 侧写出 `preset` 与 `append`）、`model`、`maxTurns`、`maxBudgetUsd`，以及子 agent 的深度与并发环境变量。原因见第 25.4 节与第 25.9 节：0.3.286 之后省略权限模式交给 Claude Code 决定，0.3.217 的 CHANGELOG 与现行文档对子 agent 深度默认值的说法不一致，本章都没有在 0.3.219 上实测。同时，TS 的 `env` 是替换语义，要展开 `process.env` \[12\]。
+**第一，把所有依赖默认值的选项显式写出来。** 包括 `permissionMode`、`settingSources`、`systemPrompt`（TS 侧写出 `preset` 与 `append`）、`model`、`maxTurns`、`maxBudgetUsd`，以及子 agent 的深度与并发环境变量。原因见第 26.4 节与第 26.9 节：0.3.286 之后省略权限模式交给 Claude Code 决定，0.3.217 的 CHANGELOG 与现行文档对子 agent 深度默认值的说法不一致，本章都没有在 0.3.219 上实测。同时，TS 的 `env` 是替换语义，要展开 `process.env` \[12\]。
 
-**第二，给 hooks 与 `canUseTool` 加防御性封装。** 0.3.219 的 hook 配置没有 `onFailure`，回调异常时 SDK 无法代为阻断；所以回调内部自己 `try/catch`，异常时主动返回 deny，并在回调内做超时保护。同一事件只挂一个 PreToolUse hook，由它统一决策；构造 `hooks` 对象时过滤掉值为 `undefined` 的事件（第 25.4 节缺陷 2、3、5）。`canUseTool` 里先检查 `signal.aborted`（缺陷 4）。
+**第二，给 hooks 与 `canUseTool` 加防御性封装。** 0.3.219 的 hook 配置没有 `onFailure`，回调异常时 SDK 无法代为阻断；所以回调内部自己 `try/catch`，异常时主动返回 deny，并在回调内做超时保护。同一事件只挂一个 PreToolUse hook，由它统一决策；构造 `hooks` 对象时过滤掉值为 `undefined` 的事件（第 26.4 节缺陷 2、3、5）。`canUseTool` 里先检查 `signal.aborted`（缺陷 4）。
 
-**第三，建立“锁版本加回归”的流程。** `package.json` 锁死 `0.3.219`（不用 `^`），升级前跑一套端到端回归，重点覆盖：hooks 是否触发、权限拒绝是否生效、后台子 agent 之后的轮次、`resume`、成本统计。回归样例清单见第 25.4 节 §25.4.3 与第 25.5 节末尾的落地清单。
+**第三，建立“锁版本加回归”的流程。** `package.json` 锁死 `0.3.219`（不用 `^`），升级前跑一套端到端回归，重点覆盖：hooks 是否触发、权限拒绝是否生效、后台子 agent 之后的轮次、`resume`、成本统计。回归样例清单见第 26.4 节 §25.4.3 与第 26.5 节末尾的落地清单。
 
 **按场景的建议。**
 
@@ -1758,39 +1840,43 @@ AutoGen 已归档，不再修复 bug 与安全问题，继任者是 MAF \[26\]\[
 
 | 场景 | 建议 | 理由与依据 |
 |----|----|----|
-| 需要会读写代码、跑命令、搜文件的 agent | 采用 Claude Agent SDK，不自己写 loop | 现成工具与权限引擎是它的核心价值（第 25.3 节、第 25.9 节） |
-| 使用后台子 agent，且同时有 hooks / 回调 / SDK MCP | **升级**，至少越过 0.3.284 与 0.3.321 | 0.3.219 存在后续轮次回调失败与 hook 丢失的缺陷（第 25.4 节） |
-| 需要 hook 的 fail-closed、无人值守的自动拒绝、预热 | 升级到含对应特性的版本（0.3.259 至 0.3.317） | 这些能力 0.3.219 不具备（第 25.4 节 §25.4.3） |
-| 流程固定、需审计、可暂停恢复、跨天运行 | 外层用 LangGraph 或 MAF workflow，节点内调用 SDK | 图状态与 checkpoint 是它们的强项（第 25.6、25.7 节） |
-| 要多模型、模型路由、成本分层 | LangChain `create_agent` 加 `model_router` / `model_fallback` | 模型无关与 middleware 组合（第 25.6 节） |
-| 想做“监听 GitHub / 消息、自动开工”的 agent | 借鉴 Super-agent 的领域模型，用 Agent SDK 做执行单元，自建 Source 与 Ticket 层 | Super-agent 是原型且 Executor 无审批，不宜直接生产使用（第 25.8 节） |
-| 多 agent 工作流 | 选 MAF 或 LangGraph | 二者都有图状执行模型与 checkpoint（第 25.7 节、第 25.9 节） |
+| 需要会读写代码、跑命令、搜文件的 agent | 采用 Claude Agent SDK，不自己写 loop | 现成工具与权限引擎是它的核心价值（第 26.3 节、第 26.9 节） |
+| 使用后台子 agent，且同时有 hooks / 回调 / SDK MCP | **升级**，至少越过 0.3.284 与 0.3.321 | 0.3.219 存在后续轮次回调失败与 hook 丢失的缺陷（第 26.4 节） |
+| 需要 hook 的 fail-closed、无人值守的自动拒绝、预热 | 升级到含对应特性的版本（0.3.259 至 0.3.317） | 这些能力 0.3.219 不具备（第 26.4 节 §25.4.3） |
+| 流程固定、需审计、可暂停恢复、跨天运行 | 外层用 LangGraph 或 MAF workflow，节点内调用 SDK | 图状态与 checkpoint 是它们的强项（第 25.6、26.7 节） |
+| 要多模型、模型路由、成本分层 | LangChain `create_agent` 加 `model_router` / `model_fallback` | 模型无关与 middleware 组合（第 26.6 节） |
+| 想做“监听 GitHub / 消息、自动开工”的 agent | 借鉴 Super-agent 的领域模型，用 Agent SDK 做执行单元，自建 Source 与 Ticket 层 | Super-agent 是原型且 Executor 无审批，不宜直接生产使用（第 26.8 节） |
+| 多 agent 工作流 | 选 MAF 或 LangGraph | 二者都有图状执行模型与 checkpoint（第 26.7 节、第 26.9 节） |
 
-### 25.10.2 组合架构与 PoC
+<a id="25102-组合架构与-poc"></a>
+
+### 26.10.2 组合架构与 PoC
 
 **组合架构：外层编排加 Claude Agent SDK。**
 
-当业务需要“流程可控、状态可恢复”与“强代码能力”同时存在，一个自然的架构是让外层编排框架管“流程”，让 Claude Agent SDK 做节点里的“执行单元”。MAF 仓库里已有 `agent-framework-claude` 包把 SDK 包成 MAF 的 agent，可以作为这种做法存在先例的证据（第 25.7 节）；但那是 Python 线，且为 pre-release，本章没有运行验证。图 25-15给出针对 TS 栈的设计示意：
+当业务需要“流程可控、状态可恢复”与“强代码能力”同时存在，一个自然的架构是让外层编排框架管“流程”，让 Claude Agent SDK 做节点里的“执行单元”。MAF 仓库里已有 `agent-framework-claude` 包把 SDK 包成 MAF 的 agent，可以作为这种做法存在先例的证据（第 26.7 节）；但那是 Python 线，且为 pre-release，本章没有运行验证。图 26-15给出针对 TS 栈的设计示意：
 
-![图 25-15：推荐的组合架构：外层编排加 Claude Agent SDK 作执行单元](../images/agent-open-source-components/fig-19.svg)
+![图 26-15：推荐的组合架构：外层编排加 Claude Agent SDK 作执行单元](../images/agent-open-source-components/fig-19.svg)
 
-*图 25-15　推荐的组合架构：外层编排加 Claude Agent SDK 作执行单元。该架构是设计建议，未做 PoC。*
+*图 26-15　推荐的组合架构：外层编排加 Claude Agent SDK 作执行单元。该架构是设计建议，未做 PoC。*
 
 图的读法：图中方框为组件，箭头为调用或数据流向；左侧的事件源（webhook、消息、定时）进入外层编排图，由编排图负责授权、建工单与人工审批；执行节点调用 `query()`，并用 `resume` 接续某个 SDK 会话；SDK 侧用 hooks、`canUseTool` 与“`dontAsk` 加工具白名单”约束行为；SDK 拉起的 claude 子进程放进容器或沙箱运行。下方两个存储各管一类状态：Checkpointer 保存编排状态，以 `thread_id` 为键；SessionStore 保存 agent 的对话，以 `session_id` 为键，经 `transcript_mirror` 镜像。
 
-图中的组件划分与箭头均为本章推断的示意，不是已验证的实现。这个设计有四个需要事先想清楚的点。其一，两个标识的映射：`thread_id` 与 `session_id` 必须由采用方自行记录在映射表里，恢复时分别取回，否则编排能恢复而 agent 对话丢失，或反之。其二，审批只做一次：编排层的 `interrupt()` 与 `canUseTool` 返回前挂起，是两种让人介入的方式，同时启用会让同一个动作被问两次，建议二选一，并让 `interrupt()` 所在节点保持幂等 \[16\]。其三，隔离不依赖 SDK 的权限模式：关键拦截放 PreToolUse hook，隔离靠容器或沙箱 \[6\]，因为 Super-agent 的文档也坦承目录与命令封装不是安全边界（第 25.8 节）。其四，并发上限由进程池决定：每个会话一个子进程，二进制约 260 至 270 MB，内存占用需要实测。
+图中的组件划分与箭头均为本章推断的示意，不是已验证的实现。这个设计有四个需要事先想清楚的点。其一，两个标识的映射：`thread_id` 与 `session_id` 必须由采用方自行记录在映射表里，恢复时分别取回，否则编排能恢复而 agent 对话丢失，或反之。其二，审批只做一次：编排层的 `interrupt()` 与 `canUseTool` 返回前挂起，是两种让人介入的方式，同时启用会让同一个动作被问两次，建议二选一，并让 `interrupt()` 所在节点保持幂等 \[16\]。其三，隔离不依赖 SDK 的权限模式：关键拦截放 PreToolUse hook，隔离靠容器或沙箱 \[6\]，因为 Super-agent 的文档也坦承目录与命令封装不是安全边界（第 26.8 节）。其四，并发上限由进程池决定：每个会话一个子进程，二进制约 260 至 270 MB，内存占用需要实测。
 
 **建议的 PoC：验证组合是否可行。**
 
-建议用一个小而完整的 PoC 来验证上面的设计，而不是直接上生产。PoC 的目标是回答三个问题。第一，LangGraph.js 的一个节点能否稳定地调用 `query()` 并取回 `session_id` 与结果。第二，在同一次运行里，编排层中断并恢复后，SDK 会话是否能用 `resume` 接续，且 hooks 与权限设置在 resume 后仍然生效（第 25.4 节缺陷 7 提醒这一点要自检）。第三，当子进程被杀、容器重启时，两侧状态能否一致地恢复。
+建议用一个小而完整的 PoC 来验证上面的设计，而不是直接上生产。PoC 的目标是回答三个问题。第一，LangGraph.js 的一个节点能否稳定地调用 `query()` 并取回 `session_id` 与结果。第二，在同一次运行里，编排层中断并恢复后，SDK 会话是否能用 `resume` 接续，且 hooks 与权限设置在 resume 后仍然生效（第 26.4 节缺陷 7 提醒这一点要自检）。第三，当子进程被杀、容器重启时，两侧状态能否一致地恢复。
 
 PoC 的验收标准建议写成可观察的事实，而不是“看起来能用”：同一任务在编排中断前后得到一致的最终产物；被 PreToolUse hook 拒绝的调用在日志里可被审计；成本统计以 `modelUsage` 累计且 resume 后不丢。**本章没有给出工期估算**，因为缺少团队与环境信息。
 
-### 25.10.3 设计原则与适用边界
+<a id="25103-设计原则与适用边界"></a>
+
+### 26.10.3 设计原则与适用边界
 
 **值得借鉴的设计原则。**
 
-从 Harness 与 Super-agent 能借鉴的是思想而非代码，原因是两者都是预览或原型，且绑定 DeepSeek 生态（第 25.8 节）。有四条原则可以吸收到采用方自己的编排层中。
+从 Harness 与 Super-agent 能借鉴的是思想而非代码，原因是两者都是预览或原型，且绑定 DeepSeek 生态（第 26.8 节）。有四条原则可以吸收到采用方自己的编排层中。
 
 **授权与执行分离。** Super-agent 让“是否开工”由 Eval 与 Mandate 决定，执行器只管干活；每个 Ticket 记录授权的来源、范围与强度。放到组合架构里，就是在编排层记录“谁让它做的、授权到什么范围”，而不是让 agent 自己判断。
 
@@ -1814,13 +1900,17 @@ PoC 的验收标准建议写成可观察的事实，而不是“看起来能用�
 
 **证据与局限。**
 
-本章属建议，依据前文各节的源码、文档与 CHANGELOG 证据，凡未做 PoC 的设计均已标注。组合架构中“LangGraph.js 节点调用 `query()`”没有被验证；LangGraph.js 的功能与 Python 版是否逐项对等也未核对（第 25.6 节）。进程内存占用、两侧状态恢复的一致性、`resume` 后 hooks 与权限是否仍然生效，都需要 PoC 实测。
+本章属建议，依据前文各节的源码、文档与 CHANGELOG 证据，凡未做 PoC 的设计均已标注。组合架构中“LangGraph.js 节点调用 `query()`”没有被验证；LangGraph.js 的功能与 Python 版是否逐项对等也未核对（第 26.6 节）。进程内存占用、两侧状态恢复的一致性、`resume` 后 hooks 与权限是否仍然生效，都需要 PoC 实测。
 
-## 25.11 风险、未决问题与后续行动
+<a id="2511-风险未决问题与后续行动"></a>
+
+## 26.11 风险、未决问题与后续行动
 
 本章汇总全文的风险与未验证事项，并给出后续行动。它不引入新结论，作用是让读者在做决策前一次看全“还有什么不确定”。
 
-### 25.11.1 风险登记与未决问题
+<a id="25111-风险登记与未决问题"></a>
+
+### 26.11.1 风险登记与未决问题
 
 **风险登记表。**
 
@@ -1828,7 +1918,7 @@ PoC 的验收标准建议写成可观察的事实，而不是“看起来能用�
 
 | 编号 | 风险 | 影响 | 缓解措施 | 负责人 |
 |----|----|----|----|----|
-| R1 | 0.3.219 上后台子 agent 之后的轮次回调失败（第 25.4 节缺陷 1） | hooks、权限回调、SDK MCP 在后续轮次失败 | 流式输入自控结束；子 agent 设 `background:false`；或升级 | 待指派 |
+| R1 | 0.3.219 上后台子 agent 之后的轮次回调失败（第 26.4 节缺陷 1） | hooks、权限回调、SDK MCP 在后续轮次失败 | 流式输入自控结束；子 agent 设 `background:false`；或升级 | 待指派 |
 | R2 | hook 回调异常时无法 fail-closed（无 `onFailure`） | 异常等于动作放行（推断） | 回调自行 try/catch 并主动 deny；或升级到 0.3.317 之后 | 待指派 |
 | R3 | 版本与 CLI 强绑定、迭代极快 | 升级即升级 agent 内核，行为漂移 | 锁版本；升级前回归；订阅 CHANGELOG | 待指派 |
 | R4 | loop 为闭源黑盒 | 无法修补行为问题 | 通过 hooks 与权限约束；必要时评估开放 loop 的框架 | 待指派 |
@@ -1855,7 +1945,9 @@ PoC 的验收标准建议写成可观察的事实，而不是“看起来能用�
 | U9 | Super-agent 的性能数字是否可复现 | 目前只有二手报道，口径不同（p95 与中位）\[36\]\[37\] | 以其合成负载自行复测，或不依赖该数字 |
 | U10 | 官方 TS 参考文档后半部分未读（完整 `Options` 与消息类型） | 少数字段说明未核对 | 补读 \[7\] 全文，并以 d.ts 为准 |
 
-### 25.11.2 行动顺序与结论
+<a id="25112-行动顺序与结论"></a>
+
+### 26.11.2 行动顺序与结论
 
 **后续行动。**
 

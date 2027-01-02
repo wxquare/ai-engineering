@@ -7,12 +7,12 @@ require "json"
 class AgentEditorialContractsTest < Minitest::Test
   SRC = File.expand_path("../src", __dir__)
   CHAPTERS = {
-    13 => "part3/01-llm-api-protocol.md",
-    14 => "part3/02-context-engineering.md",
-    15 => "part3/03-knowledge-retrieval.md",
-    16 => "part3/05-skills-tools-mcp-connectors.md",
-    17 => "part3/04-agent-runtime.md",
-    18 => "part3/06-agent-governance-optimization.md"
+    14 => "part3/01-llm-api-protocol.md",
+    15 => "part3/02-context-engineering.md",
+    16 => "part3/03-knowledge-retrieval.md",
+    17 => "part3/05-skills-tools-mcp-connectors.md",
+    18 => "part3/04-agent-runtime.md",
+    19 => "part3/06-agent-governance-optimization.md"
   }.freeze
 
   def prose(path)
@@ -57,7 +57,7 @@ class AgentEditorialContractsTest < Minitest::Test
   end
 
   def test_candidate_e12_packet_does_not_claim_verified_support
-    context = File.read(File.join(SRC, CHAPTERS.fetch(14)))
+    context = File.read(File.join(SRC, CHAPTERS.fetch(15)))
     packets = context.scan(/^```json\s*\n(.*?)^```\s*$/m).map do |block|
       JSON.parse(block.first)
     rescue JSON::ParserError

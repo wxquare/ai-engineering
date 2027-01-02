@@ -77,11 +77,12 @@ Coding Agent、企业知识助手、真实开源项目分析、训练故障、�
 
 | 章 | 章节 | 一句话概述 |
 | --- | --- | --- |
-| 第 8 章 | [AI Infra 全景](part2/01-ai-infra-overview.md) | 建立从算法结果到可运行平台的资源、生命周期和验收边界。 |
-| 第 9 章 | [训练平台与数据管线](part2/02-training.md) | 说明数据供给、并行训练、通信、恢复和训练制品如何形成闭环。 |
-| 第 10 章 | [推理服务：架构组成、领域模型与推理执行过程](part2/03-inference.md) | 解释在线推理的请求调度、KV 管理、模型并行、容量和发布。 |
-| 第 11 章 | [评估与反馈闭环](part2/04-data-eval.md) | 建立数据版本、评估、线上反馈和质量门禁的证据链。 |
-| 第 12 章 | [生产运营与治理控制](part2/05-production-operations-governance.md) | 连接 SLO、观测、成本、安全、供应链、发布和灾备。 |
+| 第 8 章 | [AI Infra 全景：架构、资源与生命周期](part2/01-ai-infra-overview.md) | 建立从算法结果到可运行平台的资源、生命周期和验收边界。 |
+| 第 9 章 | [GPU 体系结构与并行计算](part2/02-gpu-architecture-parallel-computing.md) | 解释张量如何映射到 GPU，连接线程、存储、矩阵计算、异步执行与性能诊断。 |
+| 第 10 章 | [训练平台与数据管线](part2/02-training.md) | 说明数据供给、并行训练、通信、恢复和训练制品如何形成闭环。 |
+| 第 11 章 | [推理服务：架构组成、领域模型与推理执行过程](part2/03-inference.md) | 解释在线推理的请求调度、KV 管理、模型并行、容量和发布。 |
+| 第 12 章 | [评估与反馈闭环](part2/04-data-eval.md) | 建立数据版本、评估、线上反馈和质量门禁的证据链。 |
+| 第 13 章 | [生产运营与治理控制](part2/05-production-operations-governance.md) | 连接 SLO、观测、成本、安全、供应链、发布和灾备。 |
 
 ### 第三部分：Agent 系统工程
 
@@ -89,12 +90,12 @@ Coding Agent、企业知识助手、真实开源项目分析、训练故障、�
 
 | 章 | 章节 | 一句话概述 |
 | --- | --- | --- |
-| 第 13 章 | [LLM API 协议：模型能力如何被系统消费](part3/01-llm-api-protocol.md) | 把模型接口当成系统契约来设计，而不是只看一次调用是否成功。 |
-| 第 14 章 | [Agent 的上下文工程：从任务协议到知识与记忆](part3/02-context-engineering.md) | 定义任务契约、证据与记忆的使用规则，以及本轮上下文的装配、压缩和评估。 |
-| 第 15 章 | [外部知识系统：知识检索与 RAG](part3/03-knowledge-retrieval.md) | 摄取、表示、索引、混合召回、多跳检索、证据与评估。 |
-| 第 16 章 | [外部工具系统：Skills、Tools、MCP 与 Connectors](part3/05-skills-tools-mcp-connectors.md) | 从能力提供方构建工具契约与注册、Skills、MCP、Connectors、授权和沙箱。 |
-| 第 17 章 | [Agent Runtime：架构、执行编排与可靠性工程](part3/04-agent-runtime.md) | 消费模型、知识与工具契约，逐轮推进任务，并处理等待、审批、恢复与交付。 |
-| 第 18 章 | [Agent 治理与调优：从质量闭环到分层落地](part3/06-agent-governance-optimization.md) | 把评估、护栏、观测与发布连成闭环，分层调优 Runtime、Skill、MCP、上下文与成本。 |
+| 第 14 章 | [LLM API 协议：模型能力如何被系统消费](part3/01-llm-api-protocol.md) | 把模型接口当成系统契约来设计，而不是只看一次调用是否成功。 |
+| 第 15 章 | [Agent 的上下文工程：从任务协议到知识与记忆](part3/02-context-engineering.md) | 定义任务契约、证据与记忆的使用规则，以及本轮上下文的装配、压缩和评估。 |
+| 第 16 章 | [外部知识系统：知识检索与 RAG](part3/03-knowledge-retrieval.md) | 摄取、表示、索引、混合召回、多跳检索、证据与评估。 |
+| 第 17 章 | [外部工具系统：Skills、Tools、MCP 与 Connectors](part3/05-skills-tools-mcp-connectors.md) | 从能力提供方构建工具契约与注册、Skills、MCP、Connectors、授权和沙箱。 |
+| 第 18 章 | [Agent Runtime：架构、执行编排与可靠性工程](part3/04-agent-runtime.md) | 消费模型、知识与工具契约，逐轮推进任务，并处理等待、审批、恢复与交付。 |
+| 第 19 章 | [Agent 治理与调优：从质量闭环到分层落地](part3/06-agent-governance-optimization.md) | 把评估、护栏、观测与发布连成闭环，分层调优 Runtime、Skill、MCP、上下文与成本。 |
 
 ### 第四部分：Agent 应用与实战
 
@@ -102,14 +103,14 @@ Coding Agent、企业知识助手、真实开源项目分析、训练故障、�
 
 | 章 | 章节 | 一句话概述 |
 | --- | --- | --- |
-| 第 19 章 | [Coding Agent 系统](part4/01-coding-agent-systems.md) | 先建立共通执行闭环，再从公开源码和官方文档比较三种产品的实现边界。 |
-| 第 20 章 | [Pi Agent 系统：终端原生 Coding Agent Runtime 的实现、使用与调优](part4/02-pi-agent-architecture.md) | 分析一个终端原生 Coding Agent 如何组织运行时、扩展和上下文。 |
-| 第 21 章 | [OpenClaw 系统：个人 AI 助手的 Gateway 实现、使用与调优](part4/03-openclaw-architecture.md) | 讲述个人 AI 助手如何通过 Gateway、Runtime 和工具生态协同工作。 |
-| 第 22 章 | [Hermes Agent 系统：长期运行 Agent Runtime 的实现、使用与调优](part4/04-hermes-agent-architecture.md) | 通过记忆、Skill、多入口和版本化源码理解长期运行；教学扩展与已核验能力分别说明。 |
+| 第 20 章 | [Coding Agent 系统](part4/01-coding-agent-systems.md) | 先建立共通执行闭环，再从公开源码和官方文档比较三种产品的实现边界。 |
+| 第 21 章 | [Pi Agent 系统：终端原生 Coding Agent Runtime 的实现、使用与调优](part4/02-pi-agent-architecture.md) | 分析一个终端原生 Coding Agent 如何组织运行时、扩展和上下文。 |
+| 第 22 章 | [OpenClaw 系统：个人 AI 助手的 Gateway 实现、使用与调优](part4/03-openclaw-architecture.md) | 讲述个人 AI 助手如何通过 Gateway、Runtime 和工具生态协同工作。 |
+| 第 23 章 | [Hermes Agent 系统：长期运行 Agent Runtime 的实现、使用与调优](part4/04-hermes-agent-architecture.md) | 通过记忆、Skill、多入口和版本化源码理解长期运行；教学扩展与已核验能力分别说明。 |
 
-| 第 23 章 | [DeepSeek Super-agent：面向自主协作的事件驱动架构](part4/05-deepseek-superagent.md) | 分析事件驱动、多任务调度、授权与执行边界。 |
-| 第 24 章 | [DeepSeek Harness：一切皆插件的智能体运行时](part4/06-deepseek-harness.md) | 分析插件化运行时、会话、工具、安全边界与扩展生态。 |
-| 第 25 章 | [Agent 构建中的开源组件调研报告](part4/07-open-source-agent-components.md) | 构建 agent 时有哪些开源组件可用，它们分别提供什么、机制如何、边界在哪里。 |
+| 第 24 章 | [DeepSeek Super-agent：面向自主协作的事件驱动架构](part4/05-deepseek-superagent.md) | 分析事件驱动、多任务调度、授权与执行边界。 |
+| 第 25 章 | [DeepSeek Harness：一切皆插件的智能体运行时](part4/06-deepseek-harness.md) | 分析插件化运行时、会话、工具、安全边界与扩展生态。 |
+| 第 26 章 | [Agent 构建中的开源组件调研报告](part4/07-open-source-agent-components.md) | 构建 agent 时有哪些开源组件可用，它们分别提供什么、机制如何、边界在哪里。 |
 
 ### 第五部分：前沿研究与工程展望
 
@@ -117,7 +118,7 @@ Coding Agent、企业知识助手、真实开源项目分析、训练故障、�
 
 | 章 | 章节 | 一句话概述 |
 | --- | --- | --- |
-| 第 26 章 | [AI 智能体研究现状、工程瓶颈与未来理想能力架构报告](part5/01-agent-frontier-research.md) | 从研究和工程两条线梳理智能体的现状、瓶颈与未来方向。 |
+| 第 27 章 | [AI 智能体研究现状、工程瓶颈与未来理想能力架构报告](part5/01-agent-frontier-research.md) | 从研究和工程两条线梳理智能体的现状、瓶颈与未来方向。 |
 
 ### 附录
 
@@ -125,20 +126,20 @@ Coding Agent、企业知识助手、真实开源项目分析、训练故障、�
 
 ## 贯穿案例与练习的阅读方式
 
-全书包含五部分、23 个公开章节。ALR 告警诊断是默认贯穿案例；其他案例只在领域对象无法由 ALR 替代或必须核验真实产品机制时局部使用：
+全书包含五部分、27 个公开章节。ALR 告警诊断是默认贯穿案例；其他案例只在领域对象无法由 ALR 替代或必须核验真实产品机制时局部使用：
 
 | 案例类型 | 先建立机制 | 使用范围 | 重点核对 |
 | --- | --- | --- | --- |
 | ALR 默认主线 | [上下文工程](part3/02-context-engineering.md)、[知识检索](part3/03-knowledge-retrieval.md)、[Runtime](part3/04-agent-runtime.md)、[工具系统](part3/05-skills-tools-mcp-connectors.md)与[治理](part3/06-agent-governance-optimization.md) | 能承载任务协议、证据、工具、状态、恢复和评估的章节 | 身份、窗口、候选证据、Runbook 版本、审批、`INC-4821` 与能力边界一致 |
 | Coding Agent 特殊案例 | 通用 Context、Tool、Runtime 与 Verifier 机制 | [成熟 Coding Agent 的实现与 Harness](part4/01-coding-agent-systems.md) | 仅用于代码制品、patch 和测试；与 ALR 的输入、证据、动作、状态和验收显式对照 |
-| Pi、OpenClaw、Hermes 产品专题 | [Runtime 状态](part3/04-agent-runtime.md#object-model)、[记忆生命周期](part3/02-context-engineering.md#memory)与[治理控制](part3/06-agent-governance-optimization.md) | 第 20–22 章的固定版本源码/文档核验 | 区分产品事实、本书推导和教学扩展；涉及告警时回到 ALR 标准 |
+| Pi、OpenClaw、Hermes 产品专题 | [Runtime 状态](part3/04-agent-runtime.md#object-model)、[记忆生命周期](part3/02-context-engineering.md#memory)与[治理控制](part3/06-agent-governance-optimization.md) | 第21–23章的固定版本源码/文档核验 | 区分产品事实、本书推导和教学扩展；涉及告警时回到 ALR 标准 |
 | 研究与算法特殊案例 | 模型、Infra 和证据机制 | 对应算法、训练、具身或研究章节 | 说明 ALR 不适用原因与局部范围，不扩展成平行主线 |
 
 章节包含原理推导、文档核验、教学轨迹与实验设计，验收层次分别标明。模型基础、后训练、模型适配、训练平台与推理服务的练习卡可从[附录B](appendix/references.md)进入；卡片完成不代表已经提供完整可运行代码、GPU测量或生产验证。选型先查[附录C](appendix/tools.md)的版本和未知项，再回到章末原始来源。
 
 ## 与工程面试题库配合阅读
 
-本书也可作为 [AI 与 AI Agent 工程面试题库](https://github.com/wxquare/leetcode-primer/blob/master/system-design-interview/question-bank/ai-agent-engineering.md#书稿覆盖与定位)的原理与设计参考。题库保留每题的章节、小节链接、覆盖状态与缺口原因；本书按模型能力、基础设施和应用系统组织论证，不复制另一套逐题答案。定位以活动目录中的正文为准，归档材料、论文名或工具名本身不算覆盖。
+本书也可作为 [AI 与 AI Agent 工程面试题库](https://github.com/wxquare/interview-primer/blob/master/system-design/04-AI与Agent工程.md)的原理与设计参考。附录 D 保留每题的章节、小节链接、覆盖状态与缺口原因；本书按模型能力、基础设施和应用系统组织论证，不复制另一套逐题答案。定位以活动目录中的正文为准，归档材料、论文名或工具名本身不算覆盖。
 
 “已覆盖”表示书中能找到主要原理和设计依据，可以组合相邻章节回答；它不表示已提供所有 SDK 的最新实现、个人项目经历或生产性能数据。“部分覆盖”会说明缺少的实现、实测或完整领域案例。阅读时应区分以下边界：
 
