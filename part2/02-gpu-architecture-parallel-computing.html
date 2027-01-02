@@ -1,0 +1,712 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>第 9 章 GPU 体系结构与并行计算 - AI Engineering：大模型与智能体系统工程</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- Use MathJax web fonts rather than incomplete local STIX installations. -->
+        <script type="text/x-mathjax-config">
+        MathJax.Hub.Config({
+            "HTML-CSS": { availableFonts: [], preferredFont: "TeX", webFont: "TeX" }
+        });
+        </script>
+
+        <meta name="description" content="面向软件工程师与架构师的 AI Engineering 指南，涵盖大模型原理、训练与推理基础设施、Agent 系统、应用实战、评估、可靠性与治理">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-2459343d.css">
+        <link rel="stylesheet" href="../css/chrome-ae938929.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../version-register-73fb39b7.css">
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-fe5c24ff.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-2045c59b.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">AI Engineering：大模型与智能体系统工程</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/wxquare/ai-engineering" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="第9章-gpu-体系结构与并行计算"><a class="header" href="#第9章-gpu-体系结构与并行计算">第9章 GPU 体系结构与并行计算</a></h1>
+<p>第8章建立了计算、显存、通信与存储的资源地图。本章进一步沿着一次张量计算，解释程序如何从 CPU 提交到 GPU，如何分配线程、访问数据、执行矩阵运算，以及如何确认工作已经完成。理解这些机制，才能解释训练和推理中常见的低吞吐、长尾、显存争用与异步错误。</p>
+<p>本章以 NVIDIA CUDA 为具体教学范围。Warp、SM、Tensor Core 的定义和数值不能直接推广到其他厂商。架构容量、指令支持与工具行为以所引版本为准。资料核验日期为 2026-12-31，CUDA Runtime 与 Best Practices 文档当日显示为 13.5，PyTorch 引用固定为 2.16。本文的手算、流程图和实验规约均为教学设计。完整 PyTorch 基准已做语法与无 GPU 退出路径检查，未编译 CUDA C++ 程序，未进行 GPU 性能实测。</p>
+<p>ALR 告警案例无法展示线程和存储层级，因此本章采用局部算例。先以逐元素加法理解执行映射，再以矩阵乘法理解数据复用，最后以批次流水线理解 CPU–GPU 协同。这些例子只承担计算机制的教学职责。</p>
+<h2 id="91-cpu-与-gpu-的设计差异"><a class="header" href="#91-cpu-与-gpu-的设计差异">9.1 CPU 与 GPU 的设计差异</a></h2>
+<h3 id="延迟吞吐与异构执行"><a class="header" href="#延迟吞吐与异构执行">延迟、吞吐与异构执行</a></h3>
+<p>CPU 适合承担控制、分支、操作系统交互及复杂依赖，GPU 通过大量并发线程提高可并行工作的吞吐。两者都可以并行，实际分工需要结合任务粒度和数据位置。CUDA Best Practices 将异构计算的主要差别归纳到线程与存储模型。<a href="#ref-1">[1]</a></p>
+<p>一次张量运算通常经历主机端参数准备、设备工作提交和结果消费。若算术工作很少，数据传输和启动可能占据主要时间。若数据已经驻留设备，后续运算就可以复用它，减少往返。</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>工作</th><th>典型执行位置</th><th>决定是否迁移的条件</th></tr>
+</thead>
+<tbody>
+<tr><td>数据解析、批次准备、任务控制</td><td>CPU</td><td>复杂控制流、系统调用、供给速率</td></tr>
+<tr><td>大规模张量运算</td><td>GPU</td><td>并行规模、布局、数据复用与算子支持</td></tr>
+<tr><td>少量依赖性强的处理</td><td>按测量决定</td><td>启动、同步与传输能否被摊薄</td></tr>
+<tr><td>结果判定和持久化</td><td>CPU 或独立服务</td><td>是否需要同步取回数据、I/O 与外部状态</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="用端到端时间判断收益"><a class="header" href="#用端到端时间判断收益">用端到端时间判断收益</a></h3>
+<p>本书用一个假设算例约束局部优化。若原任务的 80% 时间可以加速到原来的四分之一，剩余 20% 不变，则新耗时为原来的 0.2+0.8/4=0.4，端到端加速为 2.5 倍。还需要传输时，收益会进一步下降。这是由时间分解直接得到的结果，并非 GPU 测量。</p>
+<p>因此，进入算子分析之前先明确测量区间，训练是否包含数据供给、保存和恢复，推理是否包含排队和输出传输。第8章的有效吞吐与成功成本用于判断最终收益。</p>
+<h3 id="工程案例算子加速后训练仍然很慢"><a class="header" href="#工程案例算子加速后训练仍然很慢">工程案例：算子加速后，训练仍然很慢</a></h3>
+<p>设一次训练迭代的教学基线为 100 ms，其中数据准备和等待 25 ms，主机向设备传输 15 ms，模型计算 50 ms，指标回传与其他串行工作 10 ms。所有数值均为假设，先按完全串行理解。如果只把模型计算缩短为 25 ms，迭代变成 75 ms，吞吐提高约三分之一。要得到这个结论，必须将加速后的相同训练迭代作为分母，不能用单个矩阵乘法的速度比例替代。</p>
+<p>下一步应检查准备下一批数据能否与当前计算重叠。若数据依赖和资源允许，主机准备工作可以移到当前批的计算期间，但传输是否重叠还要单独验证。模型计算变快后，原先被掩盖的数据等待可能重新出现在关键路径。此时继续调同一个矩阵算子，边际收益已经很小，修复读取和预处理更有价值。</p>
+<p>实际排查先在训练步骤外层标出读取、搬运、前向、反向、更新与日志区间，再查看 CPU 和 GPU 时间线是否对应。主机区间表示函数调用持续时间，设备区间表示 GPU 的实际工作，两者不是同一种计量。设备很忙而主机已经返回属于正常异步行为，主机等待很久也可能是在替此前提交的设备工作承担同步成本。具体时间线工具见本章最后一节。</p>
+<h3 id="如何判断一段代码值得迁移到-gpu"><a class="header" href="#如何判断一段代码值得迁移到-gpu">如何判断一段代码值得迁移到 GPU</a></h3>
+<p>建立三个候选测量。第一种只测数据已在设备时的稳态计算，第二种包含输入和结果传输，第三种包含实际业务的预处理与后处理。第一种用于观察算子潜力，第二种用于判断独立调用收益，第三种用于判断产品收益。三者需要使用同一组输入和正确性标准，并分别报告批量、数据类型和重复次数。</p>
+<p>例如大量短小字符串的解析可能受到分支和主机内存访问限制，将每条字符串分别提交到设备会增加启动与传输。可以先在 CPU 聚合、编码为规则张量，再让 GPU 执行后续密集计算。这里的优化对象是调用边界和数据表示，只有测得足够的聚合收益后，才值得考虑更复杂的设备实现。</p>
+<p>还要问数据以后在哪里使用。如果结果马上成为下一个 GPU 算子的输入，提前回传到 CPU 再复制回来会制造两次传输和一个消费依赖。反过来，如果数据本来就在 CPU，计算量又很少，迁移可能增加总耗时。回答“GPU 为什么更快”时应给出并行工作量、数据复用和传输成本，而不是仅比较核心数量。</p>
+<h3 id="面试追问高峰值算力为什么可能无法缩短请求延迟"><a class="header" href="#面试追问高峰值算力为什么可能无法缩短请求延迟">面试追问：高峰值算力为什么可能无法缩短请求延迟</a></h3>
+<p>回答可以沿一条实际调用链展开。先解释请求是否已经有足够数据进入 GPU，再区分等待、传输、计算和同步。对小批次矩阵，计算单元可能缺少足够并行工作，或重复读取权重的时间占主导。对在线请求，入口队列也可能已经超过设备执行耗时。随后提出能够区分假设的证据，例如固定数据驻留后重新测量、扩大批量、查看关键 Kernel 与主机间隙。</p>
+<p>若追问“为什么把全部工作合成一个大批次还不够”，还需补充在线等待和任务期限。批次越大，摊销机会可能越多，但等待凑批、缓存和单次服务时间也变化。GPU 的计算收益需要与服务目标一起验证，后续推理章再讨论具体调度。</p>
+<h2 id="92-gpu-体系结构与-sm"><a class="header" href="#92-gpu-体系结构与-sm">9.2 GPU 体系结构与 SM</a></h2>
+<h3 id="从设备到执行资源"><a class="header" href="#从设备到执行资源">从设备到执行资源</a></h3>
+<p>流式多处理器（Streaming Multiprocessor，SM）包含线程执行所需的调度、寄存器和运算资源。多个 SM 共同连接设备存储系统。CUDA 编程模型将这些硬件抽象为能够调度线程块的设备，具体单元数量和容量随架构变化。<a href="#ref-2">[2]</a></p>
+<pre class="mermaid">
+flowchart TB
+    H["CPU 与主机内存"] --&gt;|"提交与传输"| D["GPU 设备"]
+    D --&gt; S["多个 SM"]
+    D --&gt; M["设备内存与 L2"]
+    S --&gt; W["Warp 调度与执行单元"]
+    S --&gt; R["寄存器文件"]
+    S --&gt; C["Shared Memory 与 L1 资源"]
+    M &lt;--&gt;|"数据读写"| S
+</pre>
+
+<p><em>图 9-1 GPU 执行与存储资源的概念关系，由本书绘制，依据 CUDA 编程模型。箭头不表示具体芯片布线。</em></p>
+<p>一个 SM 可以同时驻留多个线程块，条件是线程、寄存器、共享内存等资源足够。GPU 还可以有大量等待执行的线程块，因此总任务规模可以远大于同时驻留规模。SM 数量多也需要足够工作才能利用，只有少量线程块的任务可能让大部分设备空闲。</p>
+<h3 id="硬件身份是实验输入"><a class="header" href="#硬件身份是实验输入">硬件身份是实验输入</a></h3>
+<p>对同一个模型，仅记录“使用 CUDA”无法复现实验。至少需要设备型号、计算能力、可见 SM 与显存、设备分区情况、驱动、工具链和库版本。计算能力用于描述架构特性，工具链版本描述软件环境，两者需要分别记录。</p>
+<p>这里不列固定的每 SM 最大线程数、共享内存容量或 Tensor Core 数量。将这些数值代入预算前，应查询目标设备，后续算例中的假设容量也不代表真实型号。</p>
+<h3 id="用资源约束计算每个-sm-能驻留多少块"><a class="header" href="#用资源约束计算每个-sm-能驻留多少块">用资源约束计算每个 SM 能驻留多少块</a></h3>
+<p>本书构造一组抽象硬件约束，仅用于练习。假设某 SM 有 65536 个可分配的三十二位寄存器，最多驻留 2048 个线程，共享内存预算为 64 KiB，其他块数与分配粒度限制暂时忽略。某 Kernel 每块 256 个线程，每线程使用 64 个寄存器，每块使用 16 KiB 共享内存。</p>
+<p>寄存器允许驻留的块数为 65536/(256×64)=4，线程上限允许 2048/256=8 块，共享内存允许 64/16=4 块，所以粗算上限为 4 块。每块包含 8 个 Warp，共有 32 个驻留 Warp。按假设的 64 Warp 上限，理论 Occupancy 为一半。实际硬件还会按分配粒度向上取整，因此这个算例只说明资源取最小约束的过程。</p>
+<p>现在假设融合后每线程寄存器增至 96 个，其余不变。寄存器项变成向下取整的 65536/(256×96)=2，最多只能驻留 2 块。融合减少了中间读写，也可能降低隐藏延迟的能力。是否变快取决于两种变化的净效应，不能仅凭更少的 Kernel 数推断结论。</p>
+<p>CUDA Runtime 提供 Occupancy 计算接口，用于结合实际 Kernel 和设备限制估算可驻留块数。<a href="#ref-3">[3]</a> 工程上应先取编译后寄存器与共享内存用量，再核对工具给出的限制项。把源码中的局部变量数量直接当成寄存器数量，通常无法解释编译器优化和寄存器分配。</p>
+<h3 id="从一批线程块理解设备尾部空闲"><a class="header" href="#从一批线程块理解设备尾部空闲">从一批线程块理解设备尾部空闲</a></h3>
+<p>再设一组教学设备只有 4 个 SM，每个 SM 对当前 Kernel 能驻留 2 块，总计同时容纳 8 块。任务共有 10 个耗时接近的块，第一轮可以填满，最后一轮只有 2 块。为了单独讨论尾部，假设各块耗时相同且忽略调度重叠，第二轮的大部分执行资源会空闲。块的实际完成顺序可以不同，但工作量不足造成的尾部仍然存在。</p>
+<p>增加块数可能改善规模覆盖，也可能减少每块内部复用，并增加调度或数据搬运。另一条路线是在相同张量上改变 Tile 大小，让输出划分产生更合适的块数。要保持输入和数学函数不变，比较块数、每块资源、执行轮次和整体时间，不能通过增加重复计算制造“更忙”的设备。</p>
+<h3 id="工程核对与面试追问"><a class="header" href="#工程核对与面试追问">工程核对与面试追问</a></h3>
+<p>排查同一代码在两张卡上表现反常时，先核对进程真正使用的设备与可见资源，然后确认是否有分区、其他进程、功耗或温度限制。接着检查二进制目标架构、库选择和输入形状。环境不一致会改变资源容量和执行路径，仅凭商品型号相同无法排除这些因素。</p>
+<p>面试中常问“为什么寄存器更多反而变慢”。完整解释应包括寄存器使更多值留在片上，但每 SM 的寄存器总量有限，单线程需求会影响驻留块数。限制寄存器又可能导致溢出和额外访存。应通过编译资源报告、驻留限制和设备计数器定位，再用端到端计时决定取舍。这一回答同时交代容量约束、反向代价与验证方法。</p>
+<h2 id="93-threadwarpblock-与-grid"><a class="header" href="#93-threadwarpblock-与-grid">9.3 Thread、Warp、Block 与 Grid</a></h2>
+<h3 id="逻辑索引映射到数据"><a class="header" href="#逻辑索引映射到数据">逻辑索引映射到数据</a></h3>
+<p>CUDA 将单个核函数启动的线程组织为 Grid，Grid 中包含 Block，Block 中包含 Thread。维度可以是一维、二维或三维，适用于不同数据布局。一个普通线程块由同一 SM 执行，块间执行顺序没有保证。<a href="#ref-4">[4]</a></p>
+<p>对一维逐元素加法，令每块线程数为 T，第 b 个块中的线程编号为 t，则全局元素索引为</p>
+<p>\[
+i=bT+t,\qquad 0\leq t&lt;T.
+\]</p>
+<p>若共有 N 个元素，块数取向上取整的 N/T，并在访问前检查 i&lt;N。假设 N=1000、T=256，则需要 4 块，共有 1024 个逻辑线程，最后 24 个线程不应访问数组。这是边界保护算例，不代表最优块大小。</p>
+<p>在 NVIDIA CUDA 的执行模型中，线程块内线程按线性编号划入 32 线程的 Warp。二维线程块也按线性化顺序分组，不能仅根据图中某行的形状推断 Warp 边界。<a href="#ref-2">[2]</a></p>
+<h3 id="四类身份需要分别理解"><a class="header" href="#四类身份需要分别理解">四类身份需要分别理解</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>对象</th><th>表达什么</th><th>需要检查的边界</th></tr>
+</thead>
+<tbody>
+<tr><td>Thread</td><td>一份逻辑执行状态与索引</td><td>数据范围、地址和参与掩码</td></tr>
+<tr><td>Warp</td><td>SM 组织和发射线程工作的分组</td><td>活跃线程、分支与依赖</td></tr>
+<tr><td>Block</td><td>可进行块内协作的线程集合</td><td>资源用量、屏障和共享数据</td></tr>
+<tr><td>Grid</td><td>一次普通 Kernel 启动的全部块</td><td>覆盖全部输入，块之间可独立推进</td></tr>
+</tbody>
+</table>
+</div>
+<p>Grid 不会一次性全部驻留。Block 也没有独占一张 GPU。需要网格级协作时，应使用符合要求的专门机制或分为多个 Kernel，不能用普通块之间的忙等推断执行顺序。</p>
+<h3 id="二维矩阵索引必须与内存布局一起读"><a class="header" href="#二维矩阵索引必须与内存布局一起读">二维矩阵索引必须与内存布局一起读</a></h3>
+<p>考虑行主序矩阵，逻辑行列为 r、c，矩阵列数为 N，则连续布局的元素偏移为 rN+c。一个常见映射将线程块的 x 维对应列，y 维对应行。假设块形状为 32×8，Warp 中相邻线程通常沿 x 方向覆盖同一行。若改为 8×32，线性化后的一个 Warp 会覆盖多行，访问模式也随之改变。两种配置都是 256 线程，仅比较总线程数无法说明访存差异。</p>
+<p>对带步长的张量，偏移应写成 r×stride_row+c×stride_col。转置视图可能只交换形状和步长，并未搬动存储。Kernel 若仍按 rN+c 访问，就可能读取错误位置，或在某些方阵和对称输入上偶然通过。测试应使用非方阵、不对称值和非连续视图，检查完整输出而不是只比较形状。</p>
+<p>例如教学输入为 3×5 矩阵，可以让元素等于 100r+c。这样将行列弄反时，数值会明显变化。将同一矩阵做转置视图、切片再参与运算，还能区分核函数是否正确使用了实际步长。若实现只接受连续布局，就在入口检查并说明是否包含复制开销，不能悄悄把额外布局转换排除在服务延迟之外。</p>
+<h3 id="用-grid-stride-loop-覆盖大输入"><a class="header" href="#用-grid-stride-loop-覆盖大输入">用 Grid-stride Loop 覆盖大输入</a></h3>
+<p>另一种组织方式是让每个线程从初始索引开始，以 Grid 总线程数为步长循环处理元素。它将逻辑工作量与一次启动的线程总数解耦。假设只有 512 个逻辑线程，却有 1000 个元素，那么部分线程处理两个元素，其他线程处理一个。每次访存前仍需检查边界。具体线程索引语法遵循 CUDA C++，这里的覆盖规则是本书的索引推导。<a href="#ref-4">[4]</a></p>
+<p>这种方式有利于控制块数和复用线程，但单线程承担更多工作也会增加串行依赖，不能保证总是更快。对于逐元素独立操作，必须证明每个合法索引恰好被处理一次。对于归约，还要证明部分结果如何组合，不能把循环覆盖正确自动当作全局归约正确。</p>
+<h3 id="线程范围同步范围和数据范围分别验收"><a class="header" href="#线程范围同步范围和数据范围分别验收">线程范围、同步范围和数据范围分别验收</a></h3>
+<p>给定一个核函数，评审时依次写出输入范围、每线程负责的索引集合、每块共享的数据，以及结果写入位置。两个线程写同一元素是否需要原子操作，要由数学语义决定。普通累加存在竞争，原子操作也可能在热点位置串行，并改变浮点累加顺序。</p>
+<p>尾部测试至少包含零长度、比一个块小、恰好整块以及整块加一个元素。零长度应由主机侧直接返回或使用明确合法的配置，避免依赖零块启动。含多个维度时再覆盖每一维的尾部，避免只验证总元素数刚好整除的情形。</p>
+<p>面试追问“Block 为什么不能依赖另一个 Block 先执行”时，可以用资源占满解释死锁风险。若先驻留的块持续等待尚未调度的块，设备可能没有资源让生产者进入。普通块调度不给出这样的先后保证。解决方向是使用阶段化 Kernel、合法协作机制或重新划分数据依赖，并检查其启动条件。</p>
+<h2 id="94-simt分支与线程调度"><a class="header" href="#94-simt分支与线程调度">9.4 SIMT、分支与线程调度</a></h2>
+<h3 id="活跃线程与分歧"><a class="header" href="#活跃线程与分歧">活跃线程与分歧</a></h3>
+<p>SIMT 表示单指令、多线程执行。每个线程有自己的数据和逻辑状态，同一个 Warp 可以在分支上出现不同的活跃线程集合。计算能力 7.0 及以后的独立线程调度改变了线程状态管理，旧式依赖隐式 Warp 同步的程序需要显式检查同步。<a href="#ref-5">[5]</a></p>
+<p>用一个局部假设说明代价。若半个 Warp 执行较长分支，另一半执行短分支，相关指令阶段只利用部分 Lane。将条件改写为谓词也可能继续执行被屏蔽的工作，因此应同时检查控制流、指令数和实际耗时。所有线程取同一分支时，即使程序存在条件语句，也未必产生相同的分歧代价。</p>
+<h3 id="驻留就绪与发射"><a class="header" href="#驻留就绪与发射">驻留、就绪与发射</a></h3>
+<p>驻留 Warp 仍可能等待数据、依赖或屏障。调度器只能从满足发射条件的 Warp 中选择工作。增加并发有时能够隐藏延迟，增加每线程寄存器用量又可能减少驻留规模。这个取舍需要根据资源和时间线验证。</p>
+<p>块内共享数据还涉及正确性。<code>__syncthreads()</code> 是块内屏障，参与线程需要遵守一致到达条件。跨线程读取共享结果时，应明确写入、同步和读取的顺序。Warp 级协作同样需要合法的参与集合，不能把独立线程调度解释为自动消除数据竞争。<a href="#ref-6">[6]</a></p>
+<p>对前述加法算例，尾部线程跳过自身访存即可。若将例子改为块内归约，尾部无效线程通常要提供中性值并参与必要的屏障。直接提前退出会改变协作条件，必须重新验证。</p>
+<h3 id="分支分歧访存分散与负载不均是不同问题"><a class="header" href="#分支分歧访存分散与负载不均是不同问题">分支分歧、访存分散与负载不均是不同问题</a></h3>
+<p>假设一个 Warp 根据输入符号选择两条计算路径。若每条路径都包含大量不同指令，活跃 Lane 的利用会下降。这属于控制流问题。若所有线程执行同一条加载指令，但地址跨越许多不连续位置，主要问题是访存事务和局部性。若某些块执行很长循环，另一些很快完成，则还包含块级负载不均。三者可能同时发生，需要不同证据。</p>
+<p>可设计三组受控输入。第一组所有条件相同，第二组按 Warp 聚集条件，第三组让同一 Warp 内条件交替。保持数据规模与每条路径总工作量尽量一致，比较设备时间和分支相关计数器。若数据重排同时改善了访存，结果不能只归因于分歧减少，应增加布局不变的对照。</p>
+<p>在 MoE 或变长序列中，负载不均往往从模型和批次分布进入 Kernel。把长度相近的数据分组可能降低尾部，却可能引入排序、搬运和调度成本。本章先要求定位实际不均发生在线程、Warp、Block 还是作业层，跨卡负载均衡由训练与推理章节继续展开。</p>
+<h3 id="屏障错误如何构造最小复现"><a class="header" href="#屏障错误如何构造最小复现">屏障错误如何构造最小复现</a></h3>
+<p>设一个块先向共享数组写入数据，再读取相邻线程写入的元素。如果缺少必要同步，读者可能在写者完成前读取。某次运行正确，只说明那次调度没有暴露问题。应让输入值能够区分新旧数据，改变块大小和计算路径，使用相关正确性工具检查，并保留最先失败的输入。</p>
+<p>如果只有一部分线程进入带块级屏障的分支，需要检查屏障的参与契约。常见修复是将越界条件用于访存和数值选择，让所有需要协作的线程仍经过相同同步阶段。对分组或 Warp 级同步，则显式使用正确的参与集合。不能用任意等待循环或增加无关算术来修复竞态，那些做法只改变出错概率。<a href="#ref-5">[5]</a></p>
+<p>同样，内存栅栏主要约束相关内存操作的顺序与可见性，不能自动让尚未完成的生产者到达某个阶段。讨论同步时，应明确是在等待其他线程、等待数据传输，还是约束写入顺序，避免用一个“同步”概念覆盖所有机制。</p>
+<h3 id="面试追问occupancy-很高为什么仍然慢"><a class="header" href="#面试追问occupancy-很高为什么仍然慢">面试追问：Occupancy 很高，为什么仍然慢</a></h3>
+<p>先说明高 Occupancy 提供更多驻留 Warp，但它们可能都等待同类长延迟事件，或争用相同带宽。接着检查可发射 Warp、指令依赖、实际内存流量和关键 Kernel 占比。如果大部分 Warp 正在相同访存依赖上停顿，提高驻留数量未必增加发射机会。</p>
+<p>另一个反例是为追求驻留率而缩小 Tile。虽然每块寄存器和共享内存减少了，但同一输入需要被更多块重复读取，实际 HBM 流量增加。完整回答应提出两个候选配置，固定输入和正确性，报告驻留、搬运和时间三个结果。判断优化是否有效依靠净收益，不能单看某个资源百分比。</p>
+<h2 id="95-registershared-memorycache-与-hbm"><a class="header" href="#95-registershared-memorycache-与-hbm">9.5 Register、Shared Memory、Cache 与 HBM</a></h2>
+<h3 id="位置作用域与生命周期"><a class="header" href="#位置作用域与生命周期">位置、作用域与生命周期</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>存储对象</th><th>常见作用域</th><th>编程与性能关注</th></tr>
+</thead>
+<tbody>
+<tr><td>Register</td><td>线程私有</td><td>保存局部值，使用量影响驻留资源</td></tr>
+<tr><td>Shared Memory</td><td>线程块内共享</td><td>显式组织复用，检查容量、Bank 与同步</td></tr>
+<tr><td>L1 / L2 Cache</td><td>由硬件与具体访问路径管理</td><td>命中和事务量取决于布局与工作集</td></tr>
+<tr><td>Global Memory</td><td>设备可访问的全局地址空间</td><td>大容量数据、带宽、合并访存与生命周期</td></tr>
+<tr><td>Local Memory</td><td>线程私有地址空间</td><td>可能位于设备内存，并不表示片上低延迟</td></tr>
+<tr><td>Host Memory</td><td>主机可访问</td><td>普通内存、锁页内存和映射内存的行为不同</td></tr>
+</tbody>
+</table>
+</div>
+<p>CUDA 核函数文档区分了不同存储空间。寄存器溢出或某些局部对象可能产生 Local Memory 访问，共享内存访问则需要考虑 Bank 冲突。<a href="#ref-6">[6]</a> 数据中心 GPU 常用 HBM 作为设备内存介质，其他 GPU 可能使用不同介质。Global Memory 是编程地址空间概念，HBM 是硬件存储技术。</p>
+<h3 id="复用与访问布局"><a class="header" href="#复用与访问布局">复用与访问布局</a></h3>
+<p>对连续浮点数组，相邻 Lane 读取相邻地址更有机会合并为较少的内存事务。跨步访问可能增加事务和无效搬运，但实际影响还取决于对齐、缓存和访问宽度。应对照有效数据量与实际流量，不能只用代码中的读取次数估算 HBM 带宽。</p>
+<p>矩阵乘法将同一数据块送入多个输出计算时，可以先搬入共享内存，再按线程所需读取。共享内存因此节省重复全局读取，但搬运、屏障、布局变换和容量都要付出代价。这里仅建立复用关系，分块算法和算子优化由训练章的 Kernel 专题承接。</p>
+<p>主机与设备内存分配、注册和释放属于 Runtime 管理的资源。异步工作仍在引用数据时，缓冲区的内容和生命周期必须保持有效。<a href="#ref-7">[7]</a> “函数已经返回”需要与“设备已经完成使用”分别检查。</p>
+<h3 id="从字节账本判断逐元素算子的上限"><a class="header" href="#从字节账本判断逐元素算子的上限">从字节账本判断逐元素算子的上限</a></h3>
+<p>对 FP32 向量加法，每个元素读取两个四字节输入，写一个四字节输出，最低有效载荷为 12 字节，算术工作只有一次加法。假设一千万个元素，最低载荷为 120 MB。若教学环境的持续有效带宽假定为 600 GB/s，单看这项载荷，下界约为 0.2 ms。输入不在设备、工作集命中缓存、地址不连续或产生其他操作时，测量边界会改变。</p>
+<p>如果某次声称有效带宽高于所假设的设备带宽，先检查是否反复测量同一小数组并命中缓存，是否漏算同步，以及分子使用了哪种字节数。也要核对 MB 与 MiB、微秒与毫秒的换算。不能仅凭“比理论峰值高”就宣布硬件异常或编译器创造了带宽，常见原因是计算口径与实际访问层级不一致。</p>
+<p>如果实际慢得多，再分解尾部、事务数和连续性。相同元素数量下，可以比较连续数组和隔列切片。若调用方为了满足算子要求执行连续化复制，复制也要纳入端到端结果。这个实验能够帮助区分算子内部效率和调用前数据整理的成本。</p>
+<h3 id="shared-memory-bank-冲突的具体推导"><a class="header" href="#shared-memory-bank-冲突的具体推导">Shared Memory Bank 冲突的具体推导</a></h3>
+<p>采用一个限定的教学模型，设共享内存有 32 个 Bank，每个连续四字节字映射到编号对 32 取模的 Bank。线程 Lane 读取行主序 32×32 浮点数组的同一列时，字偏移为 32×Lane+c，Bank 编号始终等于 c。各 Lane 读取不同字却落在同一 Bank，因而形成冲突。</p>
+<p>将行宽填充到 33，偏移变为 33×Lane+c，Bank 编号随 Lane 变化，就能消除这个特定列访问模式的冲突。CUDA 文档中的共享内存转置例子使用了这一方法。<a href="#ref-6">[6]</a> 该推导限定字宽和布局，向量化访问或其他类型需要重新分析，不能将“增加一列”变成通用口诀。多个线程读取同一个字时还可能广播，不属于读取同 Bank 不同字的同一种情况。</p>
+<p>填充也会增加共享内存。小规模增加可能没有影响，也可能跨过驻留资源阈值。因此报告应同时记录共享内存大小、冲突观测和 Kernel 时间。多一种优化不一定产生额外收益，先证明实际访问确实符合这个冲突模型。</p>
+<h3 id="显存泄漏缓存预留与工作集增长"><a class="header" href="#显存泄漏缓存预留与工作集增长">显存泄漏、缓存预留与工作集增长</a></h3>
+<p>排查循环运行后显存增加，应先区分活跃张量、分配器保留块、算子工作区和模型缓存。只看管理工具的进程显存，不能定位谁仍持有对象。PyTorch 的峰值分配统计用于记录张量分配器观察到的占用，计数器可重置，但不代表其他库或运行时的所有分配都被覆盖。<a href="#ref-8">[8]</a></p>
+<p>可先固定形状和迭代次数，预热后记录每轮结束的活跃分配、预留分配及峰值。若活跃分配逐轮增加，检查输出列表、计算图引用和异步任务持有的对象。若活跃量回落而预留量稳定，可能是分配器保留可复用内存。若只有新形状首次出现时增长，则要进一步检查图捕获、编译缓存和工作区。</p>
+<p>面试追问“调用释放缓存为何无法解决 OOM”时，应解释活跃张量仍被引用，缓存释放也不会减少数学工作所需的真实峰值。若峰值来自多个对象同时存活，需要改变生命周期、复用或分块。若问题来自碎片，则应检查分配模式与实际可用块，避免将每次迭代强制清缓存当作稳定优化。</p>
+<h2 id="96-tensor-core-与矩阵计算"><a class="header" href="#96-tensor-core-与矩阵计算">9.6 Tensor Core 与矩阵计算</a></h2>
+<h3 id="从-gemm-到矩阵块"><a class="header" href="#从-gemm-到矩阵块">从 GEMM 到矩阵块</a></h3>
+<p>注意力投影和 MLP 都大量使用矩阵乘法。对 A 的形状 M×K、B 的形状 K×N、C=AB，每个输出执行 K 次乘加，主项工作量按一次乘加两次浮点运算计为</p>
+<p>\[
+F\approx2MNK.
+\]</p>
+<p>这一计数口径与 NVIDIA 矩阵性能指南一致。形状、矩阵块数量和数据复用共同影响实际效率。<a href="#ref-9">[9]</a></p>
+<p>Tensor Core 为支持的矩阵运算提供专门执行路径。程序仍需将数据组织为满足指令和库要求的布局，并规定输入、累加和输出类型。Tile Kernel 文档说明了矩阵块与协作执行的关系，具体指令作用范围随接口和架构不同。<a href="#ref-10">[10]</a></p>
+<pre class="mermaid">
+flowchart TB
+    A["张量形状与精度"] --&gt; B["库或编译器选择执行方案"]
+    B --&gt; C["矩阵划分为多个 Tile"]
+    C --&gt; D["加载并复用数据"]
+    D --&gt; E["矩阵乘加与累加"]
+    E --&gt; F["转换并写回输出"]
+</pre>
+
+<p><em>图 9-2 张量矩阵乘法到设备执行的概念路径，由本书绘制。图中 Tile 不对应固定的线程块或硬件指令尺寸。</em></p>
+<h3 id="形状与精度共同决定路径"><a class="header" href="#形状与精度共同决定路径">形状与精度共同决定路径</a></h3>
+<p>假设一组教学 GEMM 的 M=N=K=1024，主项约为 2.147×10^9 FLOPs。若三个矩阵均以两字节元素存储，且 A、B 各读一次、C 写一次，最小载荷为 6 MiB，对应约 341.3 FLOPs/字节。真实分块会重复读取、产生其他访问，不能据此当作实测算术强度。</p>
+<p>同一隐藏维度下，单 Token Decode 的矩阵可能很窄，可用并行块和复用程度与大批量 Prefill 不同。更高的峰值算力只有在实际执行路径能够利用它时才会转化为收益。</p>
+<p>cuBLAS 和 cuBLASLt 提供矩阵库接口，后者支持更灵活的布局和算法选择。数据类型相同也可能选择不同算法，必须记录布局、计算模式、工作区和实际后端。<a href="#ref-11">[11]</a> 使用半精度张量本身无法证明调用已走 Tensor Core 路径，需通过库行为和 Profiler 验证。</p>
+<h3 id="从线程块-tile-推导复用收益"><a class="header" href="#从线程块-tile-推导复用收益">从线程块 Tile 推导复用收益</a></h3>
+<p>考虑一个块计算输出的 16×16 Tile，沿归约维每次处理 16 项。直接计算每个输出时，每个输出都读取 16 个 A 值和 16 个 B 值，共计 8192 次元素读取。若协作先加载一个 16×16 的 A Tile 和一个同样大小的 B Tile，最低只需从全局空间读取 512 个元素，其余乘加复用块内数据。</p>
+<p>这个例子得到十六倍的逻辑读取差异，但不等于十六倍硬件加速。直接实现也可能得到缓存复用，协作实现还需要加载、同步和结果维护。为了不把理论流量与物理流量混淆，应把算子最低载荷、Profiler 流量和耗时分列。Tile 增大通常改善复用，却增加片上容量和寄存器需求，并可能减少输出块数。</p>
+<p>若矩阵边长不能整除 Tile，还要处理加载和输出尾部。加载无效元素时可以填零参与乘法，并保证合作线程仍满足同步条件。输出无效位置必须屏蔽写回。只用尺寸整齐的大方阵测试，会漏掉实际模型中的尾维、非连续布局和不同批次形状。</p>
+<h3 id="prefill-与-decode-的矩阵形状如何变化"><a class="header" href="#prefill-与-decode-的矩阵形状如何变化">Prefill 与 Decode 的矩阵形状如何变化</a></h3>
+<p>设线性层输入为 B×T×D，将前两维合并后执行 M×K 乘 K×N，其中 M=B×T、K=D、N 为输出宽度。Prefill 通常同时处理多个输入位置，M 可以较大。逐步 Decode 每条序列仅产生少量新查询，M 更多取决于活跃序列数。两者权重矩阵相同，输出矩阵形状与数据复用却不同。</p>
+<p>用假设维度 D=N=4096 说明。单序列单 Token 的矩阵主项约为三千三百万 FLOPs，BF16 权重约 32 MiB。若暂时忽略缓存、其他张量和额外读取，每个权重只参与极少工作。将 32 条序列放入一次矩阵操作，权重可以在更多输出计算间复用，但激活、输出与请求状态也增加。这里只分析一个线性层，不能直接预测完整模型的每 Token 延迟。</p>
+<p>这也解释了为什么单请求延迟最优和集群吞吐最优可能使用不同配置。增加批量后，需要重新测量时间、算术强度和内存峰值。达到性能拐点后，继续增大批量可能使等待与缓存压力成为主导。</p>
+<h3 id="面试追问尺寸对齐和-tensor-core-支持到底查什么"><a class="header" href="#面试追问尺寸对齐和-tensor-core-支持到底查什么">面试追问：尺寸对齐和 Tensor Core 支持到底查什么</a></h3>
+<p>先查输入类型、计算模式、矩阵布局与对齐，再查具体库和目标架构支持的算法。要求可能随硬件代际和接口变化，不能把某个历史版本的倍数约束套给所有矩阵。然后检查实际执行路径，确认优化没有被转置、转换或很小的矩阵规模抵消。<a href="#ref-11">[11]</a></p>
+<p>若需要补齐矩阵尺寸，应显式加入 Padding、额外输出和恢复原形状的成本。假设为满足某个实现将一个窄维补到更大宽度，虽然每次矩阵运算效率提高，额外计算量也上升。比较时应以完成原始有效输出的时间为准，同时记录实际执行 FLOPs，避免把多做的工作算成模型有效计算。</p>
+<p>最后提供能够复验的结果。相同输入分别走基线与候选后端，对照数值误差、稳定运行时间、布局转换耗时和峰值显存。若只能证明选中了某类指令，还不能说明完整模型已经获益。</p>
+<h2 id="97-fp32tf32fp16bf16-与-fp8"><a class="header" href="#97-fp32tf32fp16bf16-与-fp8">9.7 FP32、TF32、FP16、BF16 与 FP8</a></h2>
+<h3 id="存储乘法和累加分别登记"><a class="header" href="#存储乘法和累加分别登记">存储、乘法和累加分别登记</a></h3>
+<p>Ampere 调优文档给出了 BF16 与 TF32 的位分配，以及该代 Tensor Core 的输入和累加组合。TF32 保留 FP32 的指数宽度，并缩短乘法输入的有效尾数，常见接口仍以 FP32 存储张量。<a href="#ref-12">[12]</a></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>格式或计算模式</th><th>符号 / 指数 / 尾数字段</th><th>本章需要掌握的边界</th></tr>
+</thead>
+<tbody>
+<tr><td>FP32</td><td>1 / 8 / 23</td><td>32 位存储，运算仍有舍入</td></tr>
+<tr><td>TF32</td><td>1 / 8 / 10</td><td>Tensor Core 计算模式，通常不单独作为 19 位存储类型</td></tr>
+<tr><td>FP16</td><td>1 / 5 / 10</td><td>指数范围较窄，需关注溢出和下溢</td></tr>
+<tr><td>BF16</td><td>1 / 8 / 7</td><td>指数宽度接近 FP32，尾数较短</td></tr>
+<tr><td>FP8 E4M3</td><td>1 / 4 / 3</td><td>较多尾数位，特殊值编码随格式定义</td></tr>
+<tr><td>FP8 E5M2</td><td>1 / 5 / 2</td><td>较多指数位，缩放与误差需要验证</td></tr>
+</tbody>
+</table>
+</div>
+<p>尾数字段未包含正规数的隐含位。浮点运算的舍入、融合乘加和求和顺序会影响结果，因此数学等价变换需要给出数值容差。<a href="#ref-13">[13]</a> BF16 与 FP32 指数位数相同也不表示其最大有限值和舍入精度完全相同。</p>
+<p>FP8 论文分别定义 E4M3 与 E5M2 的设计，不能把所有八位格式视为同一类型。<a href="#ref-14">[14]</a> 将数据缩放到可表示范围后，还要保留缩放元数据。缩放粒度、更新时机、异常值和累加精度均会影响结果。量化方法见第6章，本章聚焦执行时的数值契约。</p>
+<h3 id="用误差与任务结果验收"><a class="header" href="#用误差与任务结果验收">用误差与任务结果验收</a></h3>
+<p>固定相同输入，对照明确的参考实现，分别检查绝对误差、相对误差、NaN/Inf、梯度与最终任务结果。参考值接近零时，相对误差分母要设置规则。允许的阈值取决于任务和算子，不能按数据类型给出通用正确性百分比。</p>
+<p>PyTorch 2.16 的 CUDA 语义记录了 TF32 与精度控制接口。框架默认值可能变化，应保存实际开关，核对矩阵与卷积各自的行为。<a href="#ref-15">[15]</a> 某个格式能在主机或框架中表示，也不保证目标 GPU 和库具有对应的高效计算路径。</p>
+<h3 id="用数值例子理解范围与分辨率"><a class="header" href="#用数值例子理解范围与分辨率">用数值例子理解范围与分辨率</a></h3>
+<p>正规二进制浮点数可写成符号、有效尾数与二的指数的乘积。接近某个数值时，能分辨的最小增量与该指数及尾数字段有关。BF16 的指数范围很大，但较少尾数意味着在大数附近，小更新可能被舍入掉。FP16 有更多尾数位，却更容易遇到范围问题。选择格式时，应先定位实际数据分布，而不是给格式排固定优劣。</p>
+<p>例如用一个教学累加说明顺序影响。若先将数量级差别很大的数相加，小项可能在当前表示中消失，再减去大项后无法恢复。若先组合小项再加入，结果可能不同。矩阵乘加的累加类型、归约树、融合和并行顺序都会影响这种误差。FP32 参考也存在舍入，必要时使用更高精度和小规模直接计算验证。</p>
+<h3 id="混合精度训练需要检查完整更新链"><a class="header" href="#混合精度训练需要检查完整更新链">混合精度训练需要检查完整更新链</a></h3>
+<p>混合精度训练可以让矩阵乘法使用低精度，同时在某些归约、损失或优化器状态中保留较高精度。这里至少有参数存储、乘法输入、累加、梯度、主权重与优化器状态等不同对象。降低权重存储并不自动降低所有对象，反向传播中的数值范围也与前向不同。</p>
+<p>Loss Scaling 将损失放大后求梯度，再在更新前恢复尺度，目标是减轻较小梯度在低精度路径中的下溢。溢出检查、跳步与缩放器状态还会影响恢复语义。不能在反缩放之前按原阈值做梯度裁剪，也不能忘记将缩放器纳入需要它的续训状态。PyTorch 的 AMP 示例明确展示了反缩放与梯度裁剪的先后关系。<a href="#ref-16">[16]</a> 训练章负责实现细节，本章要求读者能画出梯度在哪种精度产生、累加、检查和更新。</p>
+<p>面对“BF16 不需要任何数值检查”的说法，应指出更大的指数范围只缓解其中一类问题。非有限输入、除零、归一化、错误 Mask 和损失计算仍可产生 NaN/Inf。首先定位第一个异常张量或算子，再检查数据、运算和精度，反复重启不能修复确定性数值错误。</p>
+<h3 id="低精度转换实验怎样设计"><a class="header" href="#低精度转换实验怎样设计">低精度转换实验怎样设计</a></h3>
+<p>固定模型、输入、解码和评估样本，先建立允许成本内的高精度基线。对候选格式分别测试常见值、大幅值、极小值、零、长归约和异常值输入。记录最大误差、误差分位数和非有限值数量，并检查误差集中在哪些通道、层和任务。</p>
+<p>FP8 还要固定缩放策略。若将整个张量按最大值缩放，少量异常大值可能压缩多数小值可用的表示区间。更细粒度缩放可以改善局部表示，但会增加元数据和执行约束。这是根据数值映射作出的分析，具体算法仍需按来源和框架验证，不能仅改变 dtype 就宣布完成低精度优化。</p>
+<p>面试追问“矩阵元素误差很小为何生成结果完全不同”时，应连接到离散选择。两个候选 Token 的分数接近，微小扰动可能改变首选项，后续条件序列便分叉。因此算子正确性需要固定前缀比较数值，模型验收还要比较完整任务分布。逐字相同过于苛刻时，也不能反过来忽略系统性质量退化。</p>
+<h2 id="98-cuda-执行模型与-kernel-launch"><a class="header" href="#98-cuda-执行模型与-kernel-launch">9.8 CUDA 执行模型与 Kernel Launch</a></h2>
+<h3 id="提交执行与完成"><a class="header" href="#提交执行与完成">提交、执行与完成</a></h3>
+<p>Python 框架先进行算子分派，再调用库或编译后的 Kernel，运行时将工作提交到设备。一个高层算子可能产生多个 Kernel，多个算子也可能被融合。首次运行可能包含初始化、编译、分配和缓存准备，应与稳态测量分开。</p>
+<p>Kernel Launch 指定 Grid、Block、动态共享内存及 Stream 等配置。它建立执行请求，主机端返回不代表所有设备计算都完成。即时启动错误与后续执行错误需要分别取得证据，<code>cudaGetLastError()</code> 等错误接口还可能返回此前异步工作的错误。<a href="#ref-17">[17]</a></p>
+<h3 id="隐式同步影响观测"><a class="header" href="#隐式同步影响观测">隐式同步影响观测</a></h3>
+<p>CUDA 的异步执行使 CPU 有机会继续准备工作，也使报错位置可能晚于真正故障。打印设备数值、取回标量或执行同步拷贝等操作可能暴露先前错误，也可能引入等待。CUDA 异步执行文档要求结合具体操作和 Stream 依赖理解同步。<a href="#ref-18">[18]</a></p>
+<p>例如，主机计时器只包围提交调用，可能主要测到启动开销。若任务末尾才同步，则前面排队的工作也可能被计入。诊断需要先固定计时边界，再选择设备 Event 或主机墙钟。为了定位故障临时增加同步后，性能结果应重新在正常配置下测量。</p>
+<h3 id="从-python-调用定位到实际-kernel"><a class="header" href="#从-python-调用定位到实际-kernel">从 Python 调用定位到实际 Kernel</a></h3>
+<p>工程排查先确认是解释执行、图编译还是运行库路径。同一行高层矩阵表达式，可能先处理广播、步长或类型，再调用矩阵库。日志中看到一个算子名称，无法证明只有一次设备启动。应把高层操作、运行时调用和设备 Kernel 对齐，再分析启动次数和关键时间。</p>
+<p>假设一个教学归一化步骤由均值、减法、平方、求和、开方和缩放等若干小操作构成。每个操作都可能产生临时张量与启动。融合有机会减少启动和中间读写，但可能增加寄存器需求或改变归约顺序。先记录原始算子序列和中间字节量，再比较融合后的数值与完整步骤时间，才知道收益来自哪里。</p>
+<h3 id="冷启动与稳态必须分别测量"><a class="header" href="#冷启动与稳态必须分别测量">冷启动与稳态必须分别测量</a></h3>
+<p>冷启动可能包括设备上下文、模块加载、库初始化、编译和算法准备。第一次运行慢不代表每次请求都支付同样代价，全部预热后才计时也会遗漏扩容与模型切换时的重要成本。训练平台通常关心较长稳态，弹性推理同时关心从启动到真正接流量的时间。</p>
+<p>可以在独立进程中测首次调用，再在相同进程中执行固定预热和多轮计时。若需要多种形状，记录每种形状第一次出现时的行为，检查是否触发新的编译或缓存。不要将固定单形状的热缓存结果直接外推到动态业务。</p>
+<p>使用 CUDA Graph 等机制时，也要重新声明捕获和复用条件。它可能降低主机重复提交开销，但需要考虑输入地址、缓冲区生命周期与动态变化。具体图机制在性能优化专题中展开，本章只要求先识别启动开销是否足以成为关键瓶颈。</p>
+<h3 id="异步报错怎样缩小范围"><a class="header" href="#异步报错怎样缩小范围">异步报错怎样缩小范围</a></h3>
+<p>若错误出现在后续同步或内存操作，先保留第一个错误及其之前的设备调用序列。非法访问之后再出现的内存分配失败，未必是独立的容量问题。构造小输入、固定随机条件，逐步在候选区域插入受控同步，可以帮助定位最早失败区间。</p>
+<p>同步调试会改变执行重叠和线程竞争，所以定位完成后还要在正常异步配置下复验。对疑似竞态，单次同步后成功不足以关闭问题，需要明确生产者、消费者和缓冲区生命周期。正确性工具的检查报告应与输入和编译配置绑定，不能只保留“没有报错”的截图。</p>
+<p>面试追问“API 调用耗时很高是否说明驱动慢”时，先问该调用是否在等待先前工作，是否发生分配、编译或默认 Stream 同步。对照设备时间线和主机线程状态，才能分清排队、真正提交开销和被归账到当前调用的等待。将所有时间都算给当前函数，会错误定位责任层。</p>
+<h2 id="99-streamevent-与异步执行"><a class="header" href="#99-streamevent-与异步执行">9.9 Stream、Event 与异步执行</a></h2>
+<h3 id="显式表达先后依赖"><a class="header" href="#显式表达先后依赖">显式表达先后依赖</a></h3>
+<p>Stream 为工作建立顺序，同一 Stream 内普通操作遵守提交次序，不同 Stream 的相对顺序需要依赖约束。Runtime 提供 Stream 同步、查询与等待 Event 的接口。<a href="#ref-19">[19]</a></p>
+<p>假设输入在复制 Stream 上完成后，计算 Stream 才能读取它。可在复制之后记录 Event，再让计算 Stream 等待。Event 也能记录设备阶段边界，并在满足条件时计算经过时间。<a href="#ref-20">[20]</a></p>
+<pre class="mermaid">
+sequenceDiagram
+    participant H as CPU
+    participant C as 复制 Stream
+    participant G as 计算 Stream
+    H-&gt;&gt;C: 提交输入拷贝
+    H-&gt;&gt;C: 记录 input_ready
+    H-&gt;&gt;G: 等待 input_ready
+    H-&gt;&gt;G: 提交 Kernel
+    C--&gt;&gt;G: 事件依赖满足
+    G-&gt;&gt;G: 执行 Kernel
+    H-&gt;&gt;H: 准备下一批输入
+</pre>
+
+<p><em>图 9-3 用 Event 表达输入依赖，由本书绘制。图中主机继续准备数据不保证拷贝和计算实际并发。</em></p>
+<h3 id="正确性与并发分别验证"><a class="header" href="#正确性与并发分别验证">正确性与并发分别验证</a></h3>
+<p>创建更多 Stream 只增加潜在调度机会。资源不足、数据依赖或同步规则仍可使操作串行。Legacy Default Stream 与 Per-thread Default Stream 的语义不同，前者还与普通阻塞 Stream 存在隐式同步关系。<a href="#ref-18">[18]</a> 实验应记录默认 Stream 模式和所用接口。</p>
+<p>Event 计时前要确认起止 Event 覆盖了目标工作并已完成。对多 Stream 工作，若结束 Event 没有等待其他相关路径，结果可能漏计。框架还需要在异步引用期间保护张量存储的生命周期，PyTorch 的等待和 <code>record_stream</code> 解决的是相关但不同的依赖与回收问题。<a href="#ref-15">[15]</a></p>
+<h3 id="依赖图主机返回和实际重叠的三层判断"><a class="header" href="#依赖图主机返回和实际重叠的三层判断">依赖图、主机返回和实际重叠的三层判断</a></h3>
+<p>审查异步代码时，先画生产者到消费者的依赖，再标出主机是否等待，最后检查设备是否能够重叠。三层判断各自解决不同问题。Event 可以让消费者延迟执行而主机继续提交，设备仍可能因为资源不足而串行。没有主机等待也不代表已经发生并行，更不代表数据生命周期自动安全。</p>
+<p>设复制 Stream 写入缓冲区 X，计算 Stream 读取 X，另一个主机线程准备下一批。如果主机在拷贝完成前覆盖 X 的主机来源，设备可能读到混合数据。如果计算尚未结束就将设备 X 交给下一批覆盖，消费者也可能读到错误值。修复需要分别约束主机来源槽位和设备目的槽位，单独在一个位置增加等待无法覆盖全部边界。</p>
+<p>可以给每批输入一个可验证的内容标识，例如全部元素按批次号生成，输出也应具有可预测的批次差异。交错多轮后检查结果与批次身份，能比随机输入的单次平均误差更快暴露错批。还要保留执行顺序、槽位和 Event 的关联，确保错误能够沿具体缓冲区重放。</p>
+<h3 id="多-stream-为什么可能使性能更差"><a class="header" href="#多-stream-为什么可能使性能更差">多 Stream 为什么可能使性能更差</a></h3>
+<p>若一个大矩阵乘法已经充分使用计算和存储资源，再并发另一个同类 Kernel，二者可能争用带宽、缓存和执行单元。总完成时间未必减少，单项延迟则可能增加。并发适用于有资源互补或执行空隙的情况，需要以实际工作组合验证。</p>
+<p>不同 Stream 的小 Kernel 也可能因为主机发射、默认 Stream 或内存分配出现隐式串行。排查时先建立单 Stream 基线，再只增加 Stream 数和必要依赖。若同时改变批量、线程数和内存池，就难以解释变化。记录每条 Stream 的工作量、开始结束和最终汇合点，确保比较的是同一批输出全部完成。</p>
+<p>面试中若被问“Event 和 Stream 同步如何选择”，应先说明等待者是谁。主机要读取结果时，需要确认相关工作完成。设备上的后续工作只依赖某个前序阶段时，可以用 Event 表达该依赖。全设备同步影响范围更大，适合明确的调试或测量边界，但放在每个小算子之后会破坏重叠。选择依据是所需的可见性和顺序，而不是接口名称听起来更轻量。</p>
+<h2 id="910-cpugpu-数据传输与-pinned-memory"><a class="header" href="#910-cpugpu-数据传输与-pinned-memory">9.10 CPU–GPU 数据传输与 Pinned Memory</a></h2>
+<h3 id="锁页与传输生命周期"><a class="header" href="#锁页与传输生命周期">锁页与传输生命周期</a></h3>
+<p>Pinned Memory 是锁页的主机内存，可用于设备传输及相关异步路径。锁页消耗主机资源，分配、注册和释放需要管理，过量使用会影响系统可用内存。Runtime Memory Management 文档提供了相应接口和约束。<a href="#ref-7">[7]</a></p>
+<p>普通 Pageable Memory 的传输可能经过暂存，API 名称中的 Async 不能单独保证对主机完全非阻塞。具体行为取决于参数、方向和内存类型，Runtime 的同步行为文档专门区分这些情况。<a href="#ref-21">[21]</a></p>
+<p>对异步 H2D，在完成前不能覆盖来源数据。对异步 D2H，主机在确认完成前不能消费目标结果。缓冲区可以循环复用，但每个槽位必须有可判断的完成状态。</p>
+<h3 id="用流水线解释重叠收益"><a class="header" href="#用流水线解释重叠收益">用流水线解释重叠收益</a></h3>
+<p>假设每批拷贝耗时 c，计算耗时 k，共处理 n 批。完全串行的设备阶段耗时为 n(c+k)。若有双缓冲、独立资源、正确事件依赖，且主机供给和结果写回不构成瓶颈，理想流水线近似为</p>
+<p>\[
+t_{\mathrm{pipe}}\approx c+k+(n-1)\max(c,k).
+\]</p>
+<p>设 c=2 ms、k=6 ms、n=4，则串行为 32 ms，理想流水线为 26 ms。这是时序推导，未包含资源争用、启动与同步开销。Pinned Memory、支持异步的设备与合法 Stream 配置只提供实现重叠的条件，真实收益需在时间线上确认。</p>
+<p>对训练，应一起观测 DataLoader、主机预处理、H2D 和模型计算。对推理，也要检查 Tokenization、请求准备与输出回传。CPU 供给不足时，仅优化设备 Kernel 可能无法缩短完整任务时间。</p>
+<h3 id="双缓冲需要两个方向的使用权"><a class="header" href="#双缓冲需要两个方向的使用权">双缓冲需要两个方向的使用权</a></h3>
+<p>双缓冲可以理解为两个槽位轮换，每个槽位至少经历主机填充、传输、设备计算和允许复用几个阶段。填充下一批之前，确认对应主机槽位不再被 DMA 读取。覆盖设备输入之前，确认上一个消费者已经完成。若还有异步结果回传，则输出槽位还需要独立的完成条件。</p>
+<p>假设主机预处理本身比设备计算慢，即使拷贝与计算完全重叠，GPU 仍会等待下一批。增加预取深度可能暂时缓解突发，却不能修复长期平均供给不足。队列还会占用锁页内存、普通内存和设备缓存，应同时记录排队深度与数据年龄。实验中不要以无限增加预取掩盖不稳定的消费能力。</p>
+<p>锁页缓冲适合复用。若每个小批次都临时分配、注册再释放，管理成本可能超过传输收益。可按已测量的并发和批次大小建立有界缓冲池，并在任务取消和异常时回收。池的大小应以峰值在途批数推导，不能只按 CPU 核数或 GPU 数量设定。</p>
+<h3 id="dataloader-加速应如何做对照"><a class="header" href="#dataloader-加速应如何做对照">DataLoader 加速应如何做对照</a></h3>
+<p>固定数据集、预处理和训练批量，依次比较主机读取时间、锁页准备、传输与计算。先判断数据是否已在操作系统缓存，避免将第一次磁盘读取与后续缓存读取作为不同配置的性能差异。再检查主机核心、内存和存储是否被多个 Worker 争用，更多 Worker 可能增加进程通信和内存压力。</p>
+<p>对异步传输候选，需要同时提供正确性和时间线证据。输入槽位应在传输结束之前保持不变，目的张量在被计算消费之前完成依赖。然后验证两个批次是否真正重叠，而不是仅测到主机更早返回。按多批完整处理时间比较，首批填充和最后一批排空也要计入。</p>
+<p>面试追问“Pinned Memory 是否就是零拷贝”时，应区分锁页、映射和设备访问。锁页描述主机页面状态，是否映射到设备地址空间、是否直接从主机存储读取属于另外的机制与配置。即使省去了显式复制，设备访问主机数据仍受互联和访问模式限制。对独立显存设备，反复使用的大张量通常需要比较驻留设备和映射读取两种路径的实际成本。<a href="#ref-7">[7]</a></p>
+<h2 id="911-gpu-性能指标与基本诊断"><a class="header" href="#911-gpu-性能指标与基本诊断">9.11 GPU 性能指标与基本诊断</a></h2>
+<h3 id="从时间线进入-kernel"><a class="header" href="#从时间线进入-kernel">从时间线进入 Kernel</a></h3>
+<p>Nsight Systems 用于查看 CPU、CUDA API、设备工作和跨阶段时间线，适合先判断 GPU 是否在等待供给或同步。<a href="#ref-22">[22]</a> 确认关键 Kernel 后，再用 Nsight Compute 分析访存、发射、资源限制与 Occupancy。后者采集计数器可能需要重放并引入开销，Profiler 内的时间不能直接当作无扰动生产延迟。<a href="#ref-23">[23]</a></p>
+<p>Occupancy 是活跃 Warp 相对硬件允许规模的比例，需要区分理论与实测。按单个 SM 的同一统计窗口，可写成下式。</p>
+<p>\[
+\mathrm{Occupancy}=\frac{W_{\mathrm{active}}}{W_{\mathrm{max}}}.
+\]</p>
+<p>其中分子是活跃 Warp 数，分母是目标设备允许的最大驻留 Warp 数。它描述驻留程度，不能替代指令发射率、有效带宽或端到端吞吐。寄存器和共享内存使用会限制驻留，更高 Occupancy 是否有效仍取决于工作依赖和数据复用。</p>
+<p><code>nvidia-smi</code> 的 GPU Utilization 描述采样窗口内有 Kernel 执行的时间比例，并不表示执行单元完成了同样比例的峰值计算。显存使用量与内存带宽利用也是不同指标。<a href="#ref-24">[24]</a></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>现象</th><th>首先取得的证据</th><th>可验证的假设</th></tr>
+</thead>
+<tbody>
+<tr><td>GPU 利用率高但吞吐低</td><td>Kernel 时间、有效流量、形状与工作量</td><td>小算子、带宽限制、重复计算或低效布局</td></tr>
+<tr><td>GPU 与带宽都低</td><td>CPU 提交、数据队列、同步与小 Grid</td><td>供给不足、启动开销、依赖或规模不足</td></tr>
+<tr><td>显存占用高但计算少</td><td>活跃张量、分配器预留、KV 使用</td><td>驻留资源与正在执行的工作不同</td></tr>
+<tr><td>增大 Block 后变慢</td><td>寄存器、共享内存、驻留与尾部块</td><td>资源限制、溢出或并行规模下降</td></tr>
+<tr><td>开多个 Stream 没有重叠</td><td>Event、默认 Stream、资源时间线</td><td>依赖、隐式同步或硬件资源争用</td></tr>
+<tr><td>同步操作处才报错</td><td>首个失败 Kernel 与检查结果</td><td>前序异步错误延迟暴露</td></tr>
+</tbody>
+</table>
+</div>
+<p>非法访存、数据竞争或同步错误应先解决正确性。Compute Sanitizer 的 Memcheck、Racecheck、Initcheck 与 Synccheck 分别帮助检查对应类型的问题，具体覆盖范围需按工具文档确认。<a href="#ref-25">[25]</a></p>
+<h3 id="一份最小实验报告"><a class="header" href="#一份最小实验报告">一份最小实验报告</a></h3>
+<p>对边界明确的 Kernel，吞吐可以用工作量除以设备耗时估算，有效带宽可以用约定的读写字节除以耗时估算。若字节数来自算法最低载荷，就应标为有效带宽，不能直接解释为硬件计数器的实际 HBM 流量。</p>
+<p>固定输入形状、布局、随机条件和参考结果，记录 GPU、驱动、工具链、库、精度与启动配置。先报告冷启动，再报告预热后的多次测量及波动，同时列出主机端到端时间和设备阶段时间。最后检查数值、资源峰值和最终任务效果。</p>
+<p>本章练习可以依次验证 1000 元素加法的尾部边界、固定矩阵乘法的数值误差，以及四批拷贝和计算的依赖关系。预期产物是索引与误差断言、实际时间线和环境记录。本章随后提供完整 PyTorch 基准程序，CUDA C++ Kernel 实验和硬件测量仍需在目标环境完成。</p>
+<h3 id="完整实践固定形状的-gemm-基准与数值检查"><a class="header" href="#完整实践固定形状的-gemm-基准与数值检查">完整实践：固定形状的 GEMM 基准与数值检查</a></h3>
+<p>下面是本书提供的完整 PyTorch 基准程序，可保存为独立实验目录中的 <code>gpu_gemm_probe.py</code>。它针对 PyTorch 2.16，使用单张 CUDA 设备，默认只运行 512 阶 FP32 矩阵，不会启动训练。程序的语法由书稿检查器验证，当前环境没有执行 GPU 路径，因此这里不提供任何虚构的硬件结果。</p>
+<p>程序先在 CPU 上生成固定输入，并用 FP64 结果作为同一输入的参考，再复制到 GPU。矩阵乘法明确采用 IEEE FP32 配置，避免默认 TF32 设置影响比较。<code>torch.mm</code> 的输入和输出接口以固定版本文档为依据。<a href="#ref-26">[26]</a> 此程序只验证该矩阵运算，不能代替模型质量评估或证明确定性。</p>
+<pre><code class="language-python">import argparse
+import json
+import statistics
+import time
+
+import torch
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--size", type=int, default=512)
+    parser.add_argument("--warmup", type=int, default=5)
+    parser.add_argument("--iterations", type=int, default=20)
+    parser.add_argument("--samples", type=int, default=5)
+    args = parser.parse_args()
+    if not 1 &lt;= args.size &lt;= 4096:
+        parser.error("size must be between 1 and 4096")
+    if args.warmup &lt; 0 or args.iterations &lt; 1 or args.samples &lt; 1:
+        parser.error("invalid warmup, iterations or samples")
+    if not torch.cuda.is_available():
+        raise SystemExit("CUDA device required; no GPU measurement performed")
+
+    torch.manual_seed(0)
+    torch.backends.fp32_precision = "ieee"
+    torch.backends.cuda.matmul.fp32_precision = "ieee"
+    device = torch.device("cuda", 0)
+    n = args.size
+    a_cpu = torch.randn(n, n, dtype=torch.float32) / n ** 0.5
+    b_cpu = torch.randn(n, n, dtype=torch.float32) / n ** 0.5
+    reference = a_cpu.double() @ b_cpu.double()
+    a = a_cpu.to(device)
+    b = b_cpu.to(device)
+    out = torch.empty((n, n), dtype=torch.float32, device=device)
+    torch.cuda.synchronize(device)
+
+    with torch.no_grad():
+        begin = time.perf_counter()
+        torch.mm(a, b, out=out)
+        torch.cuda.synchronize(device)
+        first_gemm_ms = (time.perf_counter() - begin) * 1000
+        for _ in range(args.warmup):
+            torch.mm(a, b, out=out)
+        torch.cuda.synchronize(device)
+        baseline_bytes = torch.cuda.memory_allocated(device)
+        torch.cuda.reset_peak_memory_stats(device)
+        event_ms = []
+        wall_ms = []
+        for _ in range(args.samples):
+            start = torch.cuda.Event(enable_timing=True)
+            end = torch.cuda.Event(enable_timing=True)
+            # Initialize events before the measured batch.
+            start.record()
+            end.record()
+            end.synchronize()
+            begin = time.perf_counter()
+            start.record()
+            for _ in range(args.iterations):
+                torch.mm(a, b, out=out)
+            end.record()
+            end.synchronize()
+            wall_ms.append((time.perf_counter() - begin) * 1000
+                           / args.iterations)
+            event_ms.append(start.elapsed_time(end) / args.iterations)
+        peak_bytes = torch.cuda.max_memory_allocated(device)
+        reserved_bytes = torch.cuda.memory_reserved(device)
+        actual = out.cpu().double()
+
+    delta = actual - reference
+    max_abs = delta.abs().max().item()
+    relative_l2 = (delta.norm() / reference.norm().clamp_min(1e-30)).item()
+    correct = torch.allclose(actual, reference, rtol=1e-4, atol=1e-5)
+    median_ms = statistics.median(event_ms)
+    report = {
+        "torch": torch.__version__,
+        "cuda_build": torch.version.cuda,
+        "device": torch.cuda.get_device_name(device),
+        "capability": torch.cuda.get_device_capability(device),
+        "shape": [n, n, n],
+        "dtype": str(a.dtype),
+        "fp32_precision": torch.backends.cuda.matmul.fp32_precision,
+        "iterations": args.iterations,
+        "samples": args.samples,
+        "first_gemm_ms": first_gemm_ms,
+        "event_ms_per_gemm": event_ms,
+        "wall_ms_per_gemm": wall_ms,
+        "event_median_ms": median_ms,
+        "tflops_model": (2 * n ** 3) / (median_ms * 1e9),
+        "baseline_allocated_bytes": baseline_bytes,
+        "peak_allocated_bytes": peak_bytes,
+        "reserved_bytes": reserved_bytes,
+        "max_abs_error": max_abs,
+        "relative_l2_error": relative_l2,
+        "correct": bool(correct),
+    }
+    print(json.dumps(report, indent=2))
+    if not correct:
+        raise SystemExit("reference check failed")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+<p>Event 默认不启用计时，程序显式设置 <code>enable_timing=True</code>，并在读取经过时间之前等待结束 Event。这个接口契约来自 PyTorch 的 Event 文档。<a href="#ref-27">[27]</a> 同一 Stream 上 Event 之间的区间也可能包含 CPU 提交不及时造成的设备空隙，因此该结果是这一批提交的设备区间平均值。纯 Kernel 时间仍需由时间线核对，不能将两种数字直接等同。</p>
+<h3 id="怎样阅读输出并继续实验"><a class="header" href="#怎样阅读输出并继续实验">怎样阅读输出并继续实验</a></h3>
+<p>首先看 <code>correct</code>、最大绝对误差和整体相对误差。代码中的容差只用于这组受控 FP32 输入的教学验收，不是所有形状、精度或模型的通用阈值。若失败，先保留输入规模、环境和误差，再检查精度设置和参考路径，不能简单把容差放大到通过。</p>
+<p>其次比较首次矩阵调用、预热后设备区间和主机墙钟。这里的首次调用已经发生在设备初始化和输入传输之后，因此它不代表整个进程的冷启动。输出没有计入 CPU 参考计算和 H2D，完整业务测量要把这些阶段单独加回。主机墙钟包含当前批的提交和等待，设备区间可能包含发射间隙，两者的差异用于提出假设，不能直接相减后称为纯启动开销。</p>
+<p>第三检查峰值统计。基线包含已经存在的输入和输出张量，峰值是在其上继续观察的绝对值，预留量则属于分配器管理范围。它没有声称覆盖所有设备内存。程序重复覆盖同一个输出，避免用保存全部结果的列表无意改变实验。若要研究内存增长，应另外设计对象存活实验。</p>
+<p>最后逐项改变一个因素。可以固定精度改变矩阵规模，观察小矩阵是否更受提交影响。可以在明确允许误差后单独切换 TF32，比较数值与时间。也可以增加非连续输入，观察布局转换及后端选择。五个样本只能提供有限的波动观察，无法支撑可靠的尾延迟声明，更不能凭一次最快值给不同 GPU 排名。</p>
+<h3 id="面试综合题用同一份证据回答性能与正确性"><a class="header" href="#面试综合题用同一份证据回答性能与正确性">面试综合题：用同一份证据回答性能与正确性</a></h3>
+<p>设一份教学报告声称算子提速两倍，但完整训练步骤只提升几个百分点。先要求候选人指出算子占原步骤多少时间，再检查优化是否改变了预处理、同步、布局和计算精度。随后给出下一项实验，例如保持输入驻留、单独计入转换、恢复相同精度并重测。回答中应有原假设、反证和下一步，不应只列一串调优开关。</p>
+<p>另一题可以给出 GPU 利用率较高、SM 计算吞吐较低且存储流量较大的现象。候选人应先确认计数窗口和关键 Kernel，判断是否为访存限制，再检查数据复用与有效载荷。若建议增加批量，还要解释它对内存、延迟和数学工作量的影响。若实际关键时间在 CPU 间隙，就应调整方向，而不能坚持最初的设备算子假设。</p>
+<p>最后询问异步优化为什么造成偶发错误。合格的定位过程应标出生产者、消费者、Event、缓冲槽位及最后使用时刻，使用可区分批次的输入复现，并明确哪个依赖缺失。仅回答“增加同步”还不够，需要说明同步位置、范围、性能代价和恢复正常异步后的验证方法。</p>
+<p>本章小结是将计算沿路径展开。张量首先确定数学工作，再由线程、Warp 与 Block 映射到 SM，数据在寄存器、共享内存、缓存与设备内存间移动，Stream 和 Event 则定义 CPU–GPU 协同的先后关系。后续训练与推理章节在这些约束上讨论多卡执行、Kernel 优化和服务调度。</p>
+<h2 id="参考资料"><a class="header" href="#参考资料">参考资料</a></h2>
+<ol>
+<li><a id="ref-1"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html">CUDA C++ Best Practices Guide</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-2"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html">CUDA Programming Guide — Programming Model</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-3"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__OCCUPANCY.html">CUDA Runtime API — Occupancy</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-4"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/intro-to-cuda-cpp.html">CUDA Programming Guide — Intro to CUDA C++</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-5"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html">CUDA Programming Guide — Advanced Kernel Programming</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-6"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html">CUDA Programming Guide — Writing SIMT Kernels</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-7"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__MEMORY.html">CUDA Runtime API — Memory Management</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-8"></a> PyTorch Contributors，<a href="https://docs.pytorch.org/docs/2.16/generated/torch.cuda.memory.max_memory_allocated.html">max_memory_allocated</a>，2.16。核验日期：2026-12-31。</li>
+<li><a id="ref-9"></a> NVIDIA，<a href="https://docs.nvidia.com/deeplearning/performance/dl-performance-matrix-multiplication/index.html">Matrix Multiplication Background User’s Guide</a>，在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-10"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-tile-kernels.html">CUDA Programming Guide — Writing Tile Kernels</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-11"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cublas/index.html">cuBLAS API Reference</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-12"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/ampere-tuning-guide/index.html">NVIDIA Ampere GPU Architecture Tuning Guide</a>，13.5，限定 Ampere。核验日期：2026-12-31。</li>
+<li><a id="ref-13"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/mathematical-functions.html">CUDA Programming Guide — Floating-Point Computation</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-14"></a> Micikevicius, P., et al.，<a href="https://arxiv.org/html/2209.05433v2">FP8 Formats for Deep Learning</a>，arXiv，2022，v2。核验日期：2026-12-31。</li>
+<li><a id="ref-15"></a> PyTorch Contributors，<a href="https://docs.pytorch.org/docs/2.16/notes/cuda.html">CUDA semantics</a>，2.16。核验日期：2026-12-31。</li>
+<li><a id="ref-16"></a> PyTorch Contributors，<a href="https://docs.pytorch.org/docs/2.16/notes/amp_examples.html">Automatic Mixed Precision examples</a>，2.16。核验日期：2026-12-31。</li>
+<li><a id="ref-17"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__ERROR.html">CUDA Runtime API — Error Handling</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-18"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/asynchronous-execution.html">CUDA Programming Guide — Asynchronous Execution</a>，2026 在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-19"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__STREAM.html">CUDA Runtime API — Stream Management</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-20"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__EVENT.html">CUDA Runtime API — Event Management</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-21"></a> NVIDIA，<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/api-sync-behavior.html">CUDA Runtime API — API Synchronization Behavior</a>，13.5。核验日期：2026-12-31。</li>
+<li><a id="ref-22"></a> NVIDIA，<a href="https://docs.nvidia.com/nsight-systems/UserGuide/index.html">Nsight Systems User Guide</a>，在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-23"></a> NVIDIA，<a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html">Nsight Compute Profiling Guide</a>，在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-24"></a> NVIDIA，<a href="https://docs.nvidia.com/deploy/nvidia-smi/index.html">NVIDIA System Management Interface</a>，在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-25"></a> NVIDIA，<a href="https://docs.nvidia.com/compute-sanitizer/ComputeSanitizer/index.html">Compute Sanitizer User Manual</a>，在线文档。核验日期：2026-12-31。</li>
+<li><a id="ref-26"></a> PyTorch Contributors，<a href="https://docs.pytorch.org/docs/2.16/generated/torch.mm.html">torch.mm</a>，2.16。核验日期：2026-12-31。</li>
+<li><a id="ref-27"></a> PyTorch Contributors，<a href="https://docs.pytorch.org/docs/2.16/generated/torch.cuda.Event.html">torch.cuda.Event</a>，2.16。核验日期：2026-12-31。</li>
+</ol>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../part2/01-ai-infra-overview.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../part2/02-training.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../part2/01-ai-infra-overview.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../part2/02-training.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-c2a407aa.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-a0b12cfe.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../mermaid-eefea253.min.js"></script>
+        <script src="../mermaid-init-1ddef08b.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

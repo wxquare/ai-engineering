@@ -44,10 +44,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-0e6e5599.js";
+            window.path_to_searchindex_js = "../searchindex-fe5c24ff.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-edda2753.js"></script>
+        <script src="../toc-2045c59b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -232,7 +232,7 @@ flowchart TD
 </tbody>
 </table>
 </div>
-<p>这张表也是本章的责任边界：第 1、2 章提供结构和预训练理论，第 5 章把它们变成一次可验收执行；分布式训练框架的内部实现留给后续 Infra 章节。</p>
+<p>这张表也是本章的责任边界：第1、2章提供结构和预训练理论，第 5 章把它们变成一次可验收执行；分布式训练框架的内部实现留给后续 Infra 章节。</p>
 <p><a id="budget"></a></p>
 <p>训练预算应先固定参数量 \(P\)、训练 token 数 \(N_{\mathrm{tok}}\)、上下文长度 \(T\)、全局批大小和可用设备，再决定训练日程。Chinchilla 的工作说明，在给定训练计算下，模型规模与训练数据需要联合配置；它并没有规定所有项目都必须永久采用一个固定的“每参数 token 数”。<a href="#ref-3">[3]</a> 将预期推理成本纳入目标后，较小模型训练更多 token 可能更经济。<a href="#ref-4">[4]</a> 当唯一数据不足时，重复使用也存在收益递减，必须在自己的数据与规模上测量。<a href="#ref-5">[5]</a></p>
 <h3 id="参数计数先写假设再报总数"><a class="header" href="#参数计数先写假设再报总数">参数计数：先写假设，再报总数</a></h3>

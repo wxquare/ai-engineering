@@ -44,10 +44,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-0e6e5599.js";
+            window.path_to_searchindex_js = "../searchindex-fe5c24ff.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-edda2753.js"></script>
+        <script src="../toc-2045c59b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -201,21 +201,22 @@
 <tr><td>Claude Agent SDK</td><td>嵌入 Coding 循环、工具与上下文能力</td><td>Agent Runtime核验；滚动文档，2026-10-18</td><td><a href="https://code.claude.com/docs/en/agent-sdk/overview">官方概览</a></td><td>进程、工作区、凭据与权限边界</td></tr>
 <tr><td>LangChain / LangGraph</td><td>高层 Agent 抽象 / 显式状态图和 checkpoint 组合</td><td>Agent Runtime核验；滚动文档，2026-10-17–18</td><td><a href="https://docs.langchain.com/oss/python/langchain/overview">LangChain</a>、<a href="https://docs.langchain.com/oss/python/langgraph/persistence">Persistence</a></td><td>内存 saver 不证明重启恢复；业务幂等由应用承担</td></tr>
 <tr><td>AutoGen Core / Microsoft Agent Framework</td><td>异步消息执行 / Agent 与 Workflow 抽象</td><td>Agent Runtime核验；stable/滚动文档，2026-10-18</td><td><a href="https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/index.html">Core</a>、<a href="https://learn.microsoft.com/en-us/agent-framework/overview/">Framework</a></td><td>分布式存储、owner、取消和重复副作用</td></tr>
-<tr><td>MCP</td><td>Host/Client/Server 能力连接协议</td><td>固定版本、核验日期与迁移差异统一见<a href="../part3/05-skills-tools-mcp-connectors.html#mcp-version-boundaries">第 16 章版本边界</a></td><td>该节及章末列出的版本化规范</td><td>不混用不同版本的发现、授权和传输语义；发现不等于授权</td></tr>
+<tr><td>MCP</td><td>Host/Client/Server 能力连接协议</td><td>固定版本、核验日期与迁移差异统一见<a href="../part3/05-skills-tools-mcp-connectors.html#mcp-version-boundaries">第 17 章版本边界</a></td><td>该节及章末列出的版本化规范</td><td>不混用不同版本的发现、授权和传输语义；发现不等于授权</td></tr>
 <tr><td>A2A</td><td>独立 Agent 的任务、消息与产物协议</td><td>Agent Runtime；v0.3.0，非“最新版”承诺</td><td><a href="https://a2a-protocol.org/v0.3.0/specification/">版本化规范</a></td><td>本书未实现或测试兼容；自建消息不是兼容证明</td></tr>
 <tr><td>vLLM</td><td>推理执行、调度和 KV 管理参考</td><td><a href="../part2/03-inference.html">推理服务与资源调度</a>核验；V1 缓存设计/滚动文档，2026-10-17</td><td><a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/">APC</a>、<a href="https://docs.vllm.ai/en/latest/design/prefix_caching/">设计</a></td><td>具体模型、量化、GPU 与 shape 的支持及收益</td></tr>
 <tr><td>Triton 语言</td><td>GPU 计算程序与算子层</td><td><a href="../part2/02-training.html">训练平台与数据管线</a>核验；main 文档，2026-10-17</td><td><a href="https://triton-lang.org/main/programming-guide/chapter-1/introduction.html">语言介绍</a></td><td>生成 kernel 的正确性与性能未实测</td></tr>
 <tr><td>Triton Inference Server</td><td>模型仓库、版本与服务生命周期</td><td>推理服务与资源调度核验；滚动文档，2026-10-17</td><td><a href="https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/model_management.html">Model Management</a></td><td>不是 Triton 语言；模型后端能力分别核验</td></tr>
 <tr><td>Claude Code / Cursor / Codex</td><td>终端、IDE、本地/云任务产品形态</td><td><a href="../part4/01-coding-agent-systems.html">Coding Agent 系统</a>核验；滚动文档，2026-10-18</td><td>原始产品文档及限定论点见Coding Agent 系统参考资料</td><td>无永久优劣榜；功能、套餐与本机开关分别核验</td></tr>
 <tr><td>Codex CLI / Claude Code / OpenCode</td><td>Coding Agent 执行循环、上下文、工具、权限与证据边界</td><td><a href="../part4/01-coding-agent-systems.html">Coding Agent 系统</a>；源码/官方滚动文档，2026-10-22</td><td>机制与来源映射见Coding Agent 系统参考资料；OpenCode 按 V2 核验</td><td>Codex CLI 与 OpenCode 有公开源码；Claude Code 核心闭源；版本和入口需分别核验</td></tr>
-<tr><td>Pi</td><td>终端 Runtime 与扩展</td><td>第 20 章固定快照；详见<a href="#case-version-register">版本总表</a></td><td><a href="https://github.com/earendil-works/pi/tree/936e5f40aede9327b9142b63506ed2b68bc6b4ac">固定源码</a></td><td>不外推旧命名空间 SDK 示例</td></tr>
-<tr><td>OpenClaw</td><td>Gateway 与自有 Runtime</td><td>第 21 章固定快照；详见<a href="#case-version-register">版本总表</a></td><td><a href="https://github.com/openclaw/openclaw/tree/ff7597025dd22b087b250a4df94caded50e798aa">固定源码</a></td><td>不由 profile 推出隔离或恢复保证</td></tr>
-<tr><td>Hermes</td><td>长期会话、Memory、Skill 与 Gateway</td><td>第 22 章固定快照；详见<a href="#case-version-register">版本总表</a></td><td><a href="https://github.com/NousResearch/hermes-agent/tree/907e3224c432647567cc4dd7aebcdf258971896a">固定源码</a></td><td>可靠恢复和投递边界分别核验</td></tr>
+<tr><td>Pi</td><td>终端 Runtime 与扩展</td><td>第 21 章固定快照；详见<a href="#case-version-register">版本总表</a></td><td><a href="https://github.com/earendil-works/pi/tree/936e5f40aede9327b9142b63506ed2b68bc6b4ac">固定源码</a></td><td>不外推旧命名空间 SDK 示例</td></tr>
+<tr><td>OpenClaw</td><td>Gateway 与自有 Runtime</td><td>第 22 章固定快照；详见<a href="#case-version-register">版本总表</a></td><td><a href="https://github.com/openclaw/openclaw/tree/ff7597025dd22b087b250a4df94caded50e798aa">固定源码</a></td><td>不由 profile 推出隔离或恢复保证</td></tr>
+<tr><td>Hermes</td><td>长期会话、Memory、Skill 与 Gateway</td><td>第 23 章固定快照；详见<a href="#case-version-register">版本总表</a></td><td><a href="https://github.com/NousResearch/hermes-agent/tree/907e3224c432647567cc4dd7aebcdf258971896a">固定源码</a></td><td>可靠恢复和投递边界分别核验</td></tr>
 </tbody>
 </table>
 </div>
 <p><a id="case-version-register"></a></p>
-<h2 id="第-1925-章产品与版本总表"><a class="header" href="#第-1925-章产品与版本总表">第 19–25 章产品与版本总表</a></h2>
+<p><a id="第-1925-章产品与版本总表"></a></p>
+<h2 id="第2026章产品与版本总表"><a class="header" href="#第2026章产品与版本总表">第20–26章产品与版本总表</a></h2>
 <p>本表按责任章的证据快照登记，历史日期来自各章已有记录，不代表本次重新核验全部产品。相同产品在不同章节使用不同版本时分行记录；“未记录”表示缺少可定位的版本，“未核验”表示相关行为尚无核对结论。下次复核为维护建议，不是自动任务。</p>
 <p>表格较宽，可横向滚动查看来源、复核建议与未验证边界。</p>
 <div class="case-version-register">
@@ -235,17 +236,17 @@
 <tr><td>DeepSeek Harness</td><td><a href="../part4/06-deepseek-harness.html">24</a></td><td><code>ce7073d</code>；根包 <code>0.2.2-alpha.2</code></td><td>2026-11-03</td><td><a href="https://github.com/deepseek-ai/deepseek-harness/tree/ce7073d">来源</a></td><td>2027-01 或相关版本变更时</td><td>源码静态阅读；安全和性能未实测</td></tr>
 <tr><td>Claude Agent SDK（TypeScript）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>@anthropic-ai/claude-agent-sdk@0.3.219</code>；对照 <code>0.3.322</code></td><td>2026-11-12</td><td><a href="https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk">来源</a></td><td>2027-01 或相关版本变更时</td><td>压缩 bundle、类型与 CHANGELOG；没有运行回归</td></tr>
 <tr><td>Claude Agent SDK（Python）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>0.2.180</code>；内置 CLI 常量 <code>2.1.322</code>；仓库提交未记录</td><td>2026-11-11 至 11-12</td><td><a href="https://github.com/anthropics/claude-agent-sdk-python">来源</a></td><td>2027-01 或相关版本变更时</td><td>不能据此声称与 TS 0.3.219 逐项对等</td></tr>
-<tr><td>Claude Agent SDK（滚动文档）</td><td><a href="../part4/05-deepseek-superagent.html">23</a>、<a href="../part4/06-deepseek-harness.html">24</a></td><td>当时官方文档；包版本未记录</td><td>23：2026-11-02；24：2026-11-03</td><td><a href="https://code.claude.com/docs/en/agent-sdk/overview">来源</a></td><td>2027-01 或相关版本变更时</td><td>与第 25 章的固定 npm 包快照分开</td></tr>
+<tr><td>Claude Agent SDK（滚动文档）</td><td><a href="../part4/05-deepseek-superagent.html">23</a>、<a href="../part4/06-deepseek-harness.html">24</a></td><td>当时官方文档；包版本未记录</td><td>23：2026-11-02；24：2026-11-03</td><td><a href="https://code.claude.com/docs/en/agent-sdk/overview">来源</a></td><td>2027-01 或相关版本变更时</td><td>与第 26 章的固定 npm 包快照分开</td></tr>
 <tr><td>LangChain / langchain-core</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>langchain_v1 1.5.0</code>；<code>langchain 1.0.8</code>；<code>langchain-core 1.8.0</code></td><td>2026-11-11 至 11-12</td><td><a href="https://github.com/langchain-ai/langchain">来源</a></td><td>2027-01 或相关版本变更时</td><td>责任章记录两条包线；未核实后续走向</td></tr>
 <tr><td>LangGraph（Python）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>1.2.20</code>；仓库提交未记录</td><td>2026-11-11 至 11-12</td><td><a href="https://github.com/langchain-ai/langgraph">来源</a></td><td>2027-01 或相关版本变更时</td><td>持久化与业务副作用保证需独立验证</td></tr>
 <tr><td>LangGraph.js</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>@langchain/langgraph@1.7.3</code>；仓库提交未记录</td><td>2026-11-12</td><td><a href="https://github.com/langchain-ai/langgraphjs">来源</a></td><td>2027-01 或相关版本变更时</td><td>与 Python 的 strict resume、DeltaChannel 对等性未核验</td></tr>
 <tr><td>Microsoft Agent Framework / MAF</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>agent-framework-core 1.25.0</code></td><td>2026-11-11 至 11-12</td><td><a href="https://github.com/microsoft/agent-framework">来源</a></td><td>2027-01 或相关版本变更时</td><td>部分集成包为预发布；未运行工作流</td></tr>
 <tr><td>MAF declarative / Claude 集成包</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td>declarative <code>1.5.0</code>；Claude 集成包精确版本未记录</td><td>2026-11-12</td><td><a href="https://github.com/microsoft/agent-framework/tree/main/python/packages">来源</a></td><td>2027-01 或相关版本变更时</td><td>稳定性与 SDK 兼容未核验；main 仅为入口</td></tr>
 <tr><td>AutoGen</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td>前身与迁移对照；固定提交未记录</td><td>2026-11-12</td><td><a href="https://github.com/microsoft/autogen">来源</a></td><td>2027-01 或相关版本变更时</td><td>归档状态为责任章历史记录，不外推当前状态</td></tr>
-<tr><td>DeepSeek Harness（较晚 HEAD）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>0.2.2-rc.2</code>；提交未记录</td><td>2026-11-11/12</td><td><a href="https://github.com/deepseek-ai/deepseek-harness">来源</a></td><td>2027-01 或相关版本变更时</td><td>与第 24 章 ce7073d 不是同一快照</td></tr>
-<tr><td>Super-agent（较晚 HEAD）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>0.1.0</code>；提交未记录</td><td>2026-11-11/12</td><td><a href="https://github.com/deepseek-ai/dsh-superagent-prototype">来源</a></td><td>2027-01 或相关版本变更时</td><td>与第 23 章 6337fc8 不是同一快照</td></tr>
+<tr><td>DeepSeek Harness（较晚 HEAD）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>0.2.2-rc.2</code>；提交未记录</td><td>2026-11-11/12</td><td><a href="https://github.com/deepseek-ai/deepseek-harness">来源</a></td><td>2027-01 或相关版本变更时</td><td>与第 25 章 ce7073d 不是同一快照</td></tr>
+<tr><td>Super-agent（较晚 HEAD）</td><td><a href="../part4/07-open-source-agent-components.html">25</a></td><td><code>0.1.0</code>；提交未记录</td><td>2026-11-11/12</td><td><a href="https://github.com/deepseek-ai/dsh-superagent-prototype">来源</a></td><td>2027-01 或相关版本变更时</td><td>与第 24 章 6337fc8 不是同一快照</td></tr>
 <tr><td>Cordis / vendored Cordis</td><td><a href="../part4/06-deepseek-harness.html">24</a>、<a href="../part4/07-open-source-agent-components.html">25</a></td><td>24 随 <code>ce7073d</code>；25 为未记录提交的 HEAD</td><td>24：2026-11-03；25：11-11/12</td><td><a href="https://github.com/cordiverse/cordis">来源</a></td><td>2027-01 或相关版本变更时</td><td>vendored 版本与独立仓库不能无条件互换</td></tr>
-<tr><td>Codex / Claude Code / OpenCode / Pi / Hermes（对比文档）</td><td><a href="../part4/05-deepseek-superagent.html">23</a>、<a href="../part4/06-deepseek-harness.html">24</a></td><td>当时文档/README；除章内注明外未记录产品版本</td><td>23：2026-11-02；24：2026-11-03</td><td><a href="https://learn.chatgpt.com/docs/agent-approvals-security">来源</a></td><td>2027-01 或相关版本变更时</td><td>责任章的比较快照，不覆盖第 19–22 章固定源码</td></tr>
+<tr><td>Codex / Claude Code / OpenCode / Pi / Hermes（对比文档）</td><td><a href="../part4/05-deepseek-superagent.html">23</a>、<a href="../part4/06-deepseek-harness.html">24</a></td><td>当时文档/README；除章内注明外未记录产品版本</td><td>23：2026-11-02；24：2026-11-03</td><td><a href="https://learn.chatgpt.com/docs/agent-approvals-security">来源</a></td><td>2027-01 或相关版本变更时</td><td>责任章的比较快照，不覆盖第20–23章固定源码</td></tr>
 <tr><td>MCP（各产品的接入）</td><td><a href="../part4/01-coding-agent-systems.html">19–25</a></td><td>产品实际协议版本按各章证据；未给出的为未记录</td><td>按各责任章历史日期</td><td><a href="https://modelcontextprotocol.io/specification/2026-07-28">来源</a></td><td>2027-01 或相关版本变更时</td><td>规范章 16 的版本不自动证明各产品兼容</td></tr>
 <tr><td>ACP / Agent Client Protocol</td><td><a href="../part4/01-coding-agent-systems.html">19–24</a></td><td>接入行为按各产品固定提交；独立规范版本未记录</td><td>按各责任章历史日期</td><td><a href="https://agentclientprotocol.com/">来源</a></td><td>2027-01 或相关版本变更时</td><td>仅凭 stdio/JSON-RPC 形态不能证明协议兼容</td></tr>
 <tr><td>A2A / AG-UI</td><td><a href="../part4/04-hermes-agent-architecture.html">22</a>、<a href="../part4/07-open-source-agent-components.html">25</a></td><td>集成包或传输入口；精确协议版本未记录</td><td>22：2026-10-23；25：2026-11-12</td><td><a href="https://a2a-protocol.org/">来源</a></td><td>2027-01 或相关版本变更时</td><td>不由包名推导完整互操作保证</td></tr>

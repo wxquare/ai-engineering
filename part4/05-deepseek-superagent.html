@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>第 23 章 DeepSeek Super-agent：面向自主协作的事件驱动架构 - AI Engineering：大模型与智能体系统工程</title>
+        <title>第 24 章 DeepSeek Super-agent：面向自主协作的事件驱动架构 - AI Engineering：大模型与智能体系统工程</title>
 
 
         <!-- Custom HTML head -->
@@ -44,10 +44,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-0e6e5599.js";
+            window.path_to_searchindex_js = "../searchindex-fe5c24ff.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-edda2753.js"></script>
+        <script src="../toc-2045c59b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -186,7 +186,8 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h1 id="第-23-章-deepseek-super-agent面向自主协作的事件驱动架构"><a class="header" href="#第-23-章-deepseek-super-agent面向自主协作的事件驱动架构">第 23 章 DeepSeek Super-agent：面向自主协作的事件驱动架构</a></h1>
+                        <p><a id="第-23-章-deepseek-super-agent面向自主协作的事件驱动架构"></a></p>
+<h1 id="第-24-章-deepseek-super-agent面向自主协作的事件驱动架构"><a class="header" href="#第-24-章-deepseek-super-agent面向自主协作的事件驱动架构">第 24 章 DeepSeek Super-agent：面向自主协作的事件驱动架构</a></h1>
 <p>本章保留固定源码版本的 Super-agent 研究原型作为产品案例；事件、授权与工单可与 ALR 告警诊断对照，但不声称该外部项目已经实现 ALR。</p>
 <p>DeepSeek Super-agent 探索如何用事件、授权和任务调度组织长期运行的多任务智能体。本章基于 DeepSeek Harness 团队公开的研究原型及其设计文章的媒体转述，涵盖架构、时序、安全分析和产品比较。原型是供研究参考的实现，不是 DeepSeek 正式产品；设计设想与原型中已实现的能力应分别理解。<a href="#ref-1">[1]</a><a href="#ref-2">[2]</a></p>
 <blockquote>
@@ -200,8 +201,10 @@
 </ul>
 </blockquote>
 <p>版本、历史核验日期与未验证边界汇总见<a href="../appendix/tools.html#case-version-register">附录 C 版本总表</a>；具体论点仍以本章相邻引用及章末原始来源为准。</p>
-<h2 id="231-定位目标与设计边界"><a class="header" href="#231-定位目标与设计边界">23.1 定位、目标与设计边界</a></h2>
-<h3 id="2311-问题背景与设计目标"><a class="header" href="#2311-问题背景与设计目标">23.1.1 问题背景与设计目标</a></h3>
+<p><a id="231-定位目标与设计边界"></a></p>
+<h2 id="241-定位目标与设计边界"><a class="header" href="#241-定位目标与设计边界">24.1 定位、目标与设计边界</a></h2>
+<p><a id="2311-问题背景与设计目标"></a></p>
+<h3 id="2411-问题背景与设计目标"><a class="header" href="#2411-问题背景与设计目标">24.1.1 问题背景与设计目标</a></h3>
 <p><a id="231-调研范围与总体结论"></a></p>
 <p><a id="2311-super-agent-要解决的问题"></a></p>
 <p><strong>Super-agent 要解决的问题</strong></p>
@@ -210,7 +213,7 @@
 <p>这个判断决定了 Super-agent 的全部设计取向。它不是再造一个更强的单任务 Agent，而是围绕“如何让一个 Agent 同时推进许多件事，同时尽量少占用人的注意力”重新组织系统：谁来接收人的消息、谁来干活、什么时候该打扰人、什么时候应当保持安静。原型仓库的哲学文档（<code>docs/000-philosophy.md</code>）把这一点压缩成一句话：<strong>用尽可能少的人类注意力，换取尽可能多的价值</strong>。</p>
 <p><strong>现有交互范式的三个痛点。</strong></p>
 <p>据媒体转述，设计文章点出了以单 Session 为单位的交互范式的三个具体痛点。第一是同步阻塞：一个长任务占用会话，新消息只能排队，或者另开一个会话。第二是多任务上下文混乱：所有任务挤在同一个会话里，细节会串线；每条消息都新开会话，人又要重新交代背景。第三是对本地设备的依赖：计算、会话状态和执行环境绑在同一台机器上，机器休眠或离线，任务就停了。<a href="#ref-2">[2]</a><a href="#ref-3">[3]</a></p>
-<p>Super-agent 对这三点各有一个对应的设计：用常驻的 Router 层吸收人的输入，避免阻塞与串线；用 Worker 层的隔离 Session 承载具体任务；用存算分离让 Agent 保持在线。后两项中，存算分离在原型中并未实现，这一点在第 23.2 节详述。</p>
+<p>Super-agent 对这三点各有一个对应的设计：用常驻的 Router 层吸收人的输入，避免阻塞与串线；用 Worker 层的隔离 Session 承载具体任务；用存算分离让 Agent 保持在线。后两项中，存算分离在原型中并未实现，这一点在第 24.2 节详述。</p>
 <p><strong>四个目标特征。</strong></p>
 <p>据媒体转述，设计文章用四个词概括理想中的 Super-agent：连续、高效、主动、持久。连续指跨 IM、GitHub 评论等多个渠道保持同一个“人格”和上下文；高效指并行推进多件事；主动指观察环境事件、在无人下达指令时也能自行判断是否行动；持久指常在线、遇到异常能自我恢复。这四个特征在后文的架构分层里分别落到不同组件上，第 23.1.3 节的总览图给出了对应关系。<a href="#ref-2">[2]</a><a href="#ref-3">[3]</a></p>
 <p><a id="232-架构组成"></a></p>
@@ -222,8 +225,9 @@
 <p>同一份文档还给设计自身加了约束：概念要少，只保留领域概念（如 Source）及其具体实现（如 GitHub、飞书）；设置要少，凡是一个默认值能满足几乎所有团队的，就不做成设置项，凡是团队能用文字描述的行为，就写成提示词而不是配置；面板只展示需要人处理的事项，健康状态不占版面；文档按编号顺序阅读，后一篇只依赖前面已介绍的概念。</p>
 <p>这些约束解释了很多后文会看到的现象，例如为什么领域模型里没有“用户”这个实体（人只是 Trigger 的元数据），为什么跨 Source 的身份映射被明确拒绝（写成提示词让 Agent 在需要时阅读），为什么 Eval 不能自己安排延时触发（需要等待的条件应当是一个普通的 Source）。</p>
 <p><strong>约束带来的工程取舍。</strong></p>
-<p>这套约束也带来了代价。概念少意味着很多业务规则只能依赖提示词表达，而提示词在模型层面是“软约束”。原型的应对办法是把会造成实际后果的部分尽量下沉到主机代码里强制执行：谁可以发起工作、工单的授权范围、工具参数校验、回复用途与长度限制，都不依赖提示词。第 23.4 节会专门分析这条“硬约束与软约束的分界线”。</p>
-<h3 id="2312-材料来源与研究边界"><a class="header" href="#2312-材料来源与研究边界">23.1.2 材料来源与研究边界</a></h3>
+<p>这套约束也带来了代价。概念少意味着很多业务规则只能依赖提示词表达，而提示词在模型层面是“软约束”。原型的应对办法是把会造成实际后果的部分尽量下沉到主机代码里强制执行：谁可以发起工作、工单的授权范围、工具参数校验、回复用途与长度限制，都不依赖提示词。第 24.4 节会专门分析这条“硬约束与软约束的分界线”。</p>
+<p><a id="2312-材料来源与研究边界"></a></p>
+<h3 id="2412-材料来源与研究边界"><a class="header" href="#2412-材料来源与研究边界">24.1.2 材料来源与研究边界</a></h3>
 <p><a id="2312-材料来源与证据分级"></a></p>
 <p><strong>材料来源与证据分级</strong></p>
 <p><strong>一手材料：源码与仓库文档。</strong></p>
@@ -238,15 +242,16 @@
 <p><a id="23104-本章的已知局限"></a></p>
 <p><strong>本章的已知局限</strong></p>
 <p>本章没有直接读取文章原文，设计文章部分依赖媒体转述；没有运行原型，所有关于行为的结论来自源码与文档的阅读，未做动态验证（其中 23.4.5 节“我们的推论”尤其如此）；对 Codex、Claude Code、Hermes Agent 的描述基于 2026 年 11 月可读取的官方文档页面，未审阅其源码；第 23.6.3 节的象限图是定性示意，不是量化评分。</p>
-<h3 id="2313-总体结论与原型定位"><a class="header" href="#2313-总体结论与原型定位">23.1.3 总体结论与原型定位</a></h3>
+<p><a id="2313-总体结论与原型定位"></a></p>
+<h3 id="2413-总体结论与原型定位"><a class="header" href="#2413-总体结论与原型定位">24.1.3 总体结论与原型定位</a></h3>
 <p><a id="2313-总体结论"></a></p>
 <p><strong>总体结论</strong></p>
 <p><strong>一句话定位。</strong></p>
 <p>Super-agent 是一个<strong>常驻、事件驱动、以授权为中心</strong>的多任务 Agent 架构；dsh-superagent 原型则是它在“单个 GitHub 仓库、可选飞书”这一窄场景上的研究实现。它运行在 DeepSeek Harness（简称 DSH）之上，作为一个插件包（bundle）加载，自己负责“收事件、做授权判断、派活、收结果、回话”这一圈外围逻辑，把真正的模型循环、工具执行、会话持久化交给 DSH。</p>
 <p><strong>原型与 DeepSeek Harness 的关系。</strong></p>
 <p>两者既有架构分工，也有明确的代码依赖。DeepSeek Harness 是运行底座，提供插件装载、Agent Session、模型连接、工具、权限和会话持久化等能力；<code>dsh-superagent-prototype</code> 打包为 DSH bundle，在宿主中装配 Source、Engine、Policy、Ticket 调度和结果交付。原型的 <a href="https://github.com/deepseek-ai/dsh-superagent-prototype/blob/6337fc8/package.json"><code>package.json</code></a> 声明了 <code>dsh.bundle</code>、<code>engines.dsh</code> 和多个 DSH <code>peerDependencies</code>，因此这里的依赖不只是概念上的分层。<a href="#ref-1">[1]</a></p>
-<p><img src="../images/deepseek-superagent/dsh-superagent-architecture.png" alt="图 23-1：Super-agent bundle 运行在 DSH 宿主中：Engine 组织事件与 Ticket，Router 和 Worker 使用 DSH Session 能力。图中省略部分反馈与恢复路径"></p>
-<p><em>图 23-1：Super-agent bundle 运行在 DSH 宿主中：Engine 组织事件与 Ticket，Router 和 Worker 使用 DSH Session 能力。图中省略部分反馈与恢复路径。</em></p>
+<p><img src="../images/deepseek-superagent/dsh-superagent-architecture.png" alt="图 24-1：Super-agent bundle 运行在 DSH 宿主中：Engine 组织事件与 Ticket，Router 和 Worker 使用 DSH Session 能力。图中省略部分反馈与恢复路径"></p>
+<p><em>图 24-1：Super-agent bundle 运行在 DSH 宿主中：Engine 组织事件与 Ticket，Router 和 Worker 使用 DSH Session 能力。图中省略部分反馈与恢复路径。</em></p>
 <p>具体执行时，Source 接入 GitHub 或飞书事件，Engine 结合 Policy 与主 Session 研判，决定是否创建 Ticket；DshExecutor 为 Assignment 安排 Worker Session，Worker 在 DSH 提供的环境中使用模型和工具。Outbox 和 Effects 负责待执行动作与消息交付。相应地，DSH 的工具执行能力是通用底座，Source 则实现具体渠道的事件接入和消息发送。<a href="#ref-17">[17]</a></p>
 <p>与 DoD Agent 的类比是：DoD 的 Planner 与 Runtime 共同承载业务编排和执行装配，Anthropic Agent SDK 提供模型与工具循环；Super-agent bundle 承载事件与任务编排，DSH 提供 Session 与工具运行能力。这是职责层面的近似对照，两组组件的封装和接入方式不同。</p>
 <p><strong>五个核心结论。</strong></p>
@@ -257,9 +262,10 @@
 <p>第五，<strong>文章里的若干“前瞻设计”在原型里并没有实现</strong>，包括存算分离、异步 ReAct 循环的默认启用，以及由模型判断进展的 Watchdog。原型用更朴素的办法近似其中一部分，例如用“前台命令 5 秒转后台”近似异步循环，用外部每小时一次的健康检查近似 Watchdog 的基础设施部分。</p>
 <p><strong>总览图。</strong></p>
 <p>下图把文章的五个组成部分、原型中对应的实现，以及实现状态放在同一张图里。</p>
-<p><img src="../images/deepseek-superagent/fig-1-1.png" alt="图 23-2：设计文章与原型实现的对应关系（绿色为已实现，黄色为部分近似，红色为未实现）"></p>
-<p><em>图 23-2：设计文章与原型实现的对应关系（绿色为已实现，黄色为部分近似，红色为未实现）</em></p>
-<h3 id="2314-术语与概念速查"><a class="header" href="#2314-术语与概念速查">23.1.4 术语与概念速查</a></h3>
+<p><img src="../images/deepseek-superagent/fig-1-1.png" alt="图 24-2：设计文章与原型实现的对应关系（绿色为已实现，黄色为部分近似，红色为未实现）"></p>
+<p><em>图 24-2：设计文章与原型实现的对应关系（绿色为已实现，黄色为部分近似，红色为未实现）</em></p>
+<p><a id="2314-术语与概念速查"></a></p>
+<h3 id="2414-术语与概念速查"><a class="header" href="#2414-术语与概念速查">24.1.4 术语与概念速查</a></h3>
 <p><a id="2314-术语对照"></a></p>
 <p><strong>术语对照</strong></p>
 <p><strong>文章术语与代码术语。</strong></p>
@@ -303,15 +309,17 @@
 </tbody>
 </table>
 </div>
-<h2 id="232-架构与核心对象"><a class="header" href="#232-架构与核心对象">23.2 架构与核心对象</a></h2>
-<h3 id="2321-整体架构数据流与组件分工"><a class="header" href="#2321-整体架构数据流与组件分工">23.2.1 整体架构、数据流与组件分工</a></h3>
+<p><a id="232-架构与核心对象"></a></p>
+<h2 id="242-架构与核心对象"><a class="header" href="#242-架构与核心对象">24.2 架构与核心对象</a></h2>
+<p><a id="2321-整体架构数据流与组件分工"></a></p>
+<h3 id="2421-整体架构数据流与组件分工"><a class="header" href="#2421-整体架构数据流与组件分工">24.2.1 整体架构、数据流与组件分工</a></h3>
 <p><a id="233-核心对象与领域模型"></a></p>
 <p><a id="2331-概念总览与数据流"></a></p>
 <p><strong>概念总览与数据流</strong></p>
 <p><strong>从 Trigger 到 Eval 再到执行。</strong></p>
 <p>原型的领域模型（<code>docs/001-domain.md</code>、<code>src/core/model.ts</code>）只有十余个概念，被划分为核心域与支撑部分。核心域是 Source、Thread、Eval、Mandate 与 Subscription，其余的 Trigger、Correlation、Channel、Policy、Ticket、Assignment 起支撑作用。整体数据流是：Source 产生 Trigger；Trigger 作为上下文扇出到订阅了其 Thread 的工单；一条已经通过扇出到达工单的人类消息就归该工单，其余 Trigger 进入 Eval；Eval 决定是否开启新工作，接受时创建带有 Mandate 的 Ticket；Assignment 把 Ticket 交给某个执行器；结果通过 Channel 写回 Source。</p>
-<p><img src="../images/deepseek-superagent/fig-3-1.png" alt="图 23-7：领域数据流（对应 docs/001-domain.md）"></p>
-<p><em>图 23-7：领域数据流（对应 <code>docs/001-domain.md</code>）</em></p>
+<p><img src="../images/deepseek-superagent/fig-3-1.png" alt="图 24-7：领域数据流（对应 docs/001-domain.md）"></p>
+<p><em>图 24-7：领域数据流（对应 <code>docs/001-domain.md</code>）</em></p>
 <p><strong>为什么概念这样少。</strong></p>
 <p>文档里专门列出了“被拒绝的概念”表，这是理解设计取舍最快的入口。例如：不引入 Principal 或 Membership 实体，也不做跨 Source 的身份映射，因为“人”只是 Trigger 的元数据，允许名单是 Source 的策略部分，跨 Source 的对应关系是提示词；不让 Eval 自己安排延迟触发，因为“需要等待的条件”应当是一个会自己等待、自己再检查的普通 Source，这样 Eval 永远不会反过来依赖 Source；不允许“追加到工单”这种 Decision，因为追加就是订阅扇出，不需要 Eval；不让 Ticket 状态跟随 DSH Session 的状态，因为工单可以被交接、恢复或由多个执行器先后运行，所以它自己定义自己的状态。</p>
 <p><a id="2322-双层架构主-session-与执行器-session"></a></p>
@@ -327,8 +335,8 @@
 <p>执行器使用预设 <code>dsh-superagent-worker</code>，基于 DSH 的 <code>standard</code> 预设裁剪而来。<code>src/app/sessions.ts</code> 的 <code>WORK_TOOLS</code> 白名单只保留文件读写与编辑、图片读取、glob 与 grep、bash 与 pwsh、作业工具、网页搜索与抓取、技能、待办与子 Agent 等工作工具；不给它任何向人提问或展示界面、修改 profile、在 worker 槽位之外安排工作、启动或联系其他 Session、编辑外部文档的工具。执行器额外获得 6 个应用工具：<code>orchestrator_read</code>、<code>orchestrator_ack</code>、<code>orchestrator_report</code>、<code>orchestrator_thread_unrelated</code>、<code>orchestrator_thread_follow</code>、<code>orchestrator_trigger_handback</code>。工单结束之后，这些工具调用会被拒绝。</p>
 <p>执行器的子 Agent（包括嵌套的）使用 DSH 的 <code>standard</code> 预设，只继承 worker 允许的工作工具，工单结束时同样失去这些工具。需要注意，<code>standard</code> 预设下前台 shell 命令是在 60 秒之后才转后台，而 worker 自己是 5 秒。</p>
 <p><strong>双层架构的信息流。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-2-1.png" alt="图 23-3：双层架构的信息流：主 Session 只路由与回话，执行器只干活并向 Engine 汇报"></p>
-<p><em>图 23-3：双层架构的信息流：主 Session 只路由与回话，执行器只干活并向 Engine 汇报</em></p>
+<p><img src="../images/deepseek-superagent/fig-2-1.png" alt="图 24-3：双层架构的信息流：主 Session 只路由与回话，执行器只干活并向 Engine 汇报"></p>
+<p><em>图 24-3：双层架构的信息流：主 Session 只路由与回话，执行器只干活并向 Engine 汇报</em></p>
 <p>图中有两处值得注意。其一，执行器并不直接给人发消息，只有 <code>orchestrator_ack</code>（确认收到某条人类请求）与 <code>orchestrator_reply</code> 这两类写入口，而且都经过 Outbox 与用途校验。其二，从 Engine 到执行器之间有一条虚线，表示订阅扇出：已归属工单的人类跟进消息，由 Engine 直接作为 Input 投递给对应执行器，主 Session 只收到一条“跟进通知”（follow_up），且只被允许在人要求停止时介入。</p>
 <p><a id="2323-原型的分层与组件分工"></a></p>
 <p><strong>原型的分层与组件分工</strong></p>
@@ -360,8 +368,8 @@
 <p><strong>Engine 的五个内部部分。</strong></p>
 <p>Engine 对外只有一个入口，内部分成五个部分，均继承 <code>EnginePart</code>：<code>Intake</code> 负责接收 Trigger、去重、写入 Thread、扇出到订阅工单，并在需要时排入 Eval；<code>Evals</code> 负责按 Thread 批处理排队的 Trigger、用 Gate 定强度、管理截止时间、记录 Decision；<code>Tickets</code> 管理工单生命周期，包括创建、订阅、Input、恢复、重试、重启、停止与结束；<code>Assignments</code> 处理执行器上报的事实与 worker 的 Report；<code>Replies</code> 通过 Outbox 写 Channel。各部分之间的依赖是单向的：<code>Intake</code> 与 <code>Evals</code> 依赖 <code>Tickets</code>，<code>Tickets</code> 与 <code>Assignments</code> 依赖 <code>Replies</code>，<code>Replies</code> 不依赖任何部分。<a href="#ref-15">[15]</a></p>
 <p><strong>组件关系图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-2-2.png" alt="图 23-4：原型的组件关系：核心无 I/O，副作用全部经 Effects 出站"></p>
-<p><em>图 23-4：原型的组件关系：核心无 I/O，副作用全部经 Effects 出站</em></p>
+<p><img src="../images/deepseek-superagent/fig-2-2.png" alt="图 24-4：原型的组件关系：核心无 I/O，副作用全部经 Effects 出站"></p>
+<p><em>图 24-4：原型的组件关系：核心无 I/O，副作用全部经 Effects 出站</em></p>
 <p><strong>依赖规则。</strong></p>
 <p>架构文档规定了三条依赖规则，并用测试（<code>tests/docs.spec.ts</code>、<code>tests/class-docs.spec.ts</code> 等）守护文档与代码的一致。第一，依赖必须显式且窄：每个类只接收一个“只列出自己用到的成员”的接口，多数是其他类的 <code>Pick</code> 类型，如 <code>ExecutorHost</code>、<code>AssessorHost</code>、<code>SessionsHost</code>；Engine 对不同调用者暴露不同角色的 <code>Pick</code>，如 <code>EngineForSources</code>、<code>EngineForMainSession</code>、<code>EngineForPeople</code>、<code>EngineForSettings</code>、<code>EngineForExecutor</code>。第二，允许导入关系：<code>src/core</code> 除 Node 的哈希之外不导入任何外部模块，也不做 I/O；<code>src/sources</code> 不导入 <code>src/app</code>。第三，一种状态只有一个写者。</p>
 <div class="table-wrapper">
@@ -381,7 +389,8 @@
 </table>
 </div>
 <p>这条“单写者”规则是原型可审计性的基础：任何一个状态变化，都能沿着唯一的写者追到触发它的命令。</p>
-<h3 id="2322-事件来源消息线程与两级过滤"><a class="header" href="#2322-事件来源消息线程与两级过滤">23.2.2 事件来源、消息线程与两级过滤</a></h3>
+<p><a id="2322-事件来源消息线程与两级过滤"></a></p>
+<h3 id="2422-事件来源消息线程与两级过滤"><a class="header" href="#2422-事件来源消息线程与两级过滤">24.2.2 事件来源、消息线程与两级过滤</a></h3>
 <p><a id="2326-source-插件机制"></a></p>
 <p><strong>Source 插件机制</strong></p>
 <p><strong>Source 作为扩展点。</strong></p>
@@ -395,14 +404,14 @@
 <p><strong>Source：事件流及其边界。</strong></p>
 <p>Source 是一个事件流。一个“种类”是可复用的实现，一个“实例”是该种类的一份配置：是否运行、监听什么。它的规则有三条：保存自己的读取位置与自己的机器人身份；定义什么算事件，包括只随时间成立的条件；在事件进入领域之前丢弃机器人自己的消息与不在监听范围内的 Trigger，并把每个 Trigger 翻译为它所属的 Thread 和可回复的 Channel 地址。这一层存在的理由写得很直白：重启不能重放事件。</p>
 <p><strong>Trigger：审计与幂等的单位。</strong></p>
-<p>Trigger 是一条不可变事件。接收同一个 Trigger 两次只会产生一个工单，这依赖 Trigger id 的确定性：<code>Intake.receive</code> 先查 <code>repo.triggers.get(trigger.id)</code>，已存在就返回 <code>duplicate</code>。时间戳统一规范化为 <code>Date#toISOString</code> 的形式，使内存与 SQL 中的字典序比较等价。每个 Trigger 还有一个 <code>TriggerDisposition</code>，记录它的去向：被 Source 过滤的原因、所属的 Eval 与 Decision、通过扇出或挂靠到达的工单、是否被人重新送去评估、哪些工单把它退回并给出理由、哪些工单的执行器已经确认或回答。后面第 23.3 节讲到“谁来裁决人的跟进消息”，全部依赖这份去向记录。</p>
+<p>Trigger 是一条不可变事件。接收同一个 Trigger 两次只会产生一个工单，这依赖 Trigger id 的确定性：<code>Intake.receive</code> 先查 <code>repo.triggers.get(trigger.id)</code>，已存在就返回 <code>duplicate</code>。时间戳统一规范化为 <code>Date#toISOString</code> 的形式，使内存与 SQL 中的字典序比较等价。每个 Trigger 还有一个 <code>TriggerDisposition</code>，记录它的去向：被 Source 过滤的原因、所属的 Eval 与 Decision、通过扇出或挂靠到达的工单、是否被人重新送去评估、哪些工单把它退回并给出理由、哪些工单的执行器已经确认或回答。后面第 24.3 节讲到“谁来裁决人的跟进消息”，全部依赖这份去向记录。</p>
 <p><strong>Thread：Eval 的一致性边界。</strong></p>
 <p>Thread 是按时间排列的一串 Trigger，由 Source 决定哪些 Trigger 构成同一个 Thread，例如一个 GitHub Issue 或 PR 是一条 Thread，一个飞书话题是一条 Thread。它是 Eval 的一致性边界：同一 Thread 上同一时刻最多只有一个 Eval 在运行，运行期间到达的 Trigger 会合并进下一批；它可以有多个 Ticket，持有自己的订阅、正在运行的 Eval 以及 Decision 历史。<code>Thread</code> 类型里还有 <code>context</code> 字段，列出仅为只读上下文而订阅它的工单；<code>expired</code> 字段记录连续过期的 Eval 次数；<code>pending</code> 是等待下一次 Eval 的去抖缓冲。</p>
 <p><strong>Correlation 与 Channel。</strong></p>
 <p>Correlation 是同一个 Trigger 所属的多个 Thread 之间的关系，用途只有一个：给 Eval 提供相关证据，<strong>绝不用于路由</strong>。这是“订阅负责路由，关联只补上下文”这一规则的体现，它避免了“因为话题像所以挂过去”这类隐式路由。Channel 是 Thread 的写入侧，地址格式由 Source 定义；一个 Thread 可以有多个 Channel，一个 Ticket 持有一组 Channel。确认、回复、拉取请求与已解决的评审讨论都是对 Channel 的写入。</p>
 <p><strong>Trigger 的字段结构。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-3-2.png" alt="图 23-8：Trigger、Thread 与去向记录（字段取自 src/core/model.ts）"></p>
-<p><em>图 23-8：Trigger、Thread 与去向记录（字段取自 <code>src/core/model.ts</code>）</em></p>
+<p><img src="../images/deepseek-superagent/fig-3-2.png" alt="图 24-8：Trigger、Thread 与去向记录（字段取自 src/core/model.ts）"></p>
+<p><em>图 24-8：Trigger、Thread 与去向记录（字段取自 <code>src/core/model.ts</code>）</em></p>
 <p><a id="2324-事件驱动与两级过滤"></a></p>
 <p><strong>事件驱动与两级过滤</strong></p>
 <p><strong>从逐条提示词到环境事件。</strong></p>
@@ -414,9 +423,10 @@
 <p><strong>订阅直通。</strong></p>
 <p>事件驱动里最关键的数据结构是订阅。接单时，工单会订阅其来源 Trigger 所在的全部 Thread；绑定 PR 时订阅 PR 的 Thread。之后这些 Thread 上的任何新消息，不论来自人、机器人还是 CI，都会由 Engine 在事务内扇出为工单的 Input，不需要再提及智能体，也不检查发送者。需要特别说明的是，<strong>扇出不赋予任何权限</strong>：工单仍受其 Mandate 约束，机器人与 CI 的消息也不会唤醒已经结束的工单。</p>
 <p><strong>两级过滤与订阅直通的流程图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-2-3.png" alt="图 23-5：事件进入系统后的两级过滤与订阅直通"></p>
-<p><em>图 23-5：事件进入系统后的两级过滤与订阅直通</em></p>
-<h3 id="2323-评估决策与授权对象"><a class="header" href="#2323-评估决策与授权对象">23.2.3 评估、决策与授权对象</a></h3>
+<p><img src="../images/deepseek-superagent/fig-2-3.png" alt="图 24-5：事件进入系统后的两级过滤与订阅直通"></p>
+<p><em>图 24-5：事件进入系统后的两级过滤与订阅直通</em></p>
+<p><a id="2323-评估决策与授权对象"></a></p>
+<h3 id="2423-评估决策与授权对象"><a class="header" href="#2423-评估决策与授权对象">24.2.3 评估、决策与授权对象</a></h3>
 <p><a id="2333-evaldecisionpolicymandate"></a></p>
 <p><strong>Eval、Decision、Policy、Mandate</strong></p>
 <p><strong>Eval：两层判断。</strong></p>
@@ -428,9 +438,10 @@
 <p><strong>Mandate：不可变授权。</strong></p>
 <p>Mandate 是接单所授予的东西：Policy 版本、范围（<code>scope</code>）、强度（<code>explicit</code> 或 <code>inferred</code>）、命中的规则、发送者在该 Source 上的身份，以及 Source 接收该 Trigger 的方式（<code>basis</code>）。它不可变：要扩大范围就得新建 Ticket。Ticket 的结束并不使 Mandate 结束，只有三个操作能改变 Mandate：接单创建它；人的停止撤回它；重新校验失败撤销它。<code>MandateBasis</code> 是一个带 <code>via</code> 判别字段的联合类型，<code>via</code> 取值为 <code>addressed</code>（被允许的发送者点名了智能体）、<code>followup</code>（Thread 上已有工单时的跟进）、<code>admission</code>（准入表中的某个格子，带 <code>observation</code> 表示推断候选）、<code>bot</code>（名单内机器人产生的推断候选）和为兼容保留的 <code>listed</code>。</p>
 <p><strong>对象关系。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-3-3.png" alt="图 23-9：核心对象关系：Eval 产生 Decision，Decision 产生 Mandate，Mandate 授权 Ticket"></p>
-<p><em>图 23-9：核心对象关系：Eval 产生 Decision，Decision 产生 Mandate，Mandate 授权 Ticket</em></p>
-<h3 id="2324-工单执行分配与状态流转"><a class="header" href="#2324-工单执行分配与状态流转">23.2.4 工单、执行分配与状态流转</a></h3>
+<p><img src="../images/deepseek-superagent/fig-3-3.png" alt="图 24-9：核心对象关系：Eval 产生 Decision，Decision 产生 Mandate，Mandate 授权 Ticket"></p>
+<p><em>图 24-9：核心对象关系：Eval 产生 Decision，Decision 产生 Mandate，Mandate 授权 Ticket</em></p>
+<p><a id="2324-工单执行分配与状态流转"></a></p>
+<h3 id="2424-工单执行分配与状态流转"><a class="header" href="#2424-工单执行分配与状态流转">24.2.4 工单、执行分配与状态流转</a></h3>
 <p><a id="2334-ticketassignmentsubscriptioninput"></a></p>
 <p><strong>Ticket、Assignment、Subscription、Input</strong></p>
 <p><strong>Ticket：一个已授权的工作单元。</strong></p>
@@ -440,10 +451,10 @@
 <p><strong>Subscription：多对多，由 Thread 持有。</strong></p>
 <p>订阅是 Ticket 与 Thread 之间的多对多关系，由 Thread 持有。一个匹配的 Trigger 会扇出给每一个活着的订阅工单，不检查发送者是谁；通过扇出到达的人类消息不再经过 Eval。订阅有三种来源与三类语义：接单时订阅来源 Thread；绑定 PR 时订阅 PR 的 Thread；执行器用 <code>orchestrator_thread_follow</code> 仅为上下文而订阅相关 Thread，这种订阅“不赋予权限，也不唤醒已结束工单”。已结束的工单保留订阅，包括已关闭或已合并 PR 的订阅，所以之后一位真人的评论可以在同一个 Mandate 下让工单恢复。人可以一次性取消某 Thread 上的所有订阅；执行器只能取消自己那一份，并且不能取消来源 Thread 与 Source 要求它跟随的 Thread。</p>
 <p><strong>Input：工单收到的东西。</strong></p>
-<p>TicketInput 是联合类型，有六种：来自某 Thread 的 Trigger（带 <code>human</code>、<code>context</code>、<code>readAt</code>、<code>deliveredTo</code> 等标记）、策略变更（<code>policy-changed</code>，带变更效果）、遗留的 <code>reopen</code>、由真人消息触发的 <code>resumed</code>、纯文本 <code>text</code>（如状态请求、重启说明）和由主 Session 给出的 <code>note</code>（来自其他工作的事实，只提供上下文，不赋予权限）。其中 <code>readAt</code> 很关键：它记录执行器 Session 何时把承载该 Input 的消息放入某一步的历史，一个被取消或失败的步骤即使“领取”过这条消息，也不算读过。这让重启后判断“哪些消息执行器确实看到了”成为可能，也是第 23.3 节“释放跟进消息”的依据。</p>
+<p>TicketInput 是联合类型，有六种：来自某 Thread 的 Trigger（带 <code>human</code>、<code>context</code>、<code>readAt</code>、<code>deliveredTo</code> 等标记）、策略变更（<code>policy-changed</code>，带变更效果）、遗留的 <code>reopen</code>、由真人消息触发的 <code>resumed</code>、纯文本 <code>text</code>（如状态请求、重启说明）和由主 Session 给出的 <code>note</code>（来自其他工作的事实，只提供上下文，不赋予权限）。其中 <code>readAt</code> 很关键：它记录执行器 Session 何时把承载该 Input 的消息放入某一步的历史，一个被取消或失败的步骤即使“领取”过这条消息，也不算读过。这让重启后判断“哪些消息执行器确实看到了”成为可能，也是第 24.3 节“释放跟进消息”的依据。</p>
 <p><strong>Ticket 的类图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-3-4.png" alt="图 23-10：Ticket 及其附属对象"></p>
-<p><em>图 23-10：Ticket 及其附属对象</em></p>
+<p><img src="../images/deepseek-superagent/fig-3-4.png" alt="图 24-10：Ticket 及其附属对象"></p>
+<p><em>图 24-10：Ticket 及其附属对象</em></p>
 <p><a id="2335-状态机"></a></p>
 <p><strong>状态机</strong></p>
 <p><strong>Ticket 阶段：互斥且完备的七行表。</strong></p>
@@ -451,11 +462,12 @@
 <p><strong>三个状态机的叠加。</strong></p>
 <p>要看清系统的行为，需要把三个状态机叠起来看：Eval 自身的状态（排队、进行中、结束于四种 Decision 之一）、Ticket 的阶段，以及 Assignment 的 <code>pending → running → ended</code>。三者彼此独立，由 Engine 的命令在同一事务内协调。例如“人的跟进消息恢复已结束的工单”会同时：删除 Ticket 的 <code>ended</code> 标记、新建一个 Assignment、在待投递队列最前插入 <code>resumed</code> Input，并发出 <code>ticket.resumed</code> 事件，而整个过程不产生 Eval，也不产生 Decision。</p>
 <p><strong>Ticket 阶段状态图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-3-5.png" alt="图 23-11：Ticket 阶段状态机（含恢复路径）"></p>
-<p><em>图 23-11：Ticket 阶段状态机（含恢复路径）</em></p>
+<p><img src="../images/deepseek-superagent/fig-3-5.png" alt="图 24-11：Ticket 阶段状态机（含恢复路径）"></p>
+<p><em>图 24-11：Ticket 阶段状态机（含恢复路径）</em></p>
 <p><strong>Assignment 与 Eval 的状态。</strong></p>
 <p>Assignment 的三态简单，但两个细节重要。其一，工单的 Report 为 <code>ready</code> 且无 PR 时，工单以“已完成”结束；有 PR 时，“评审等待”是 <code>ready</code> 加 PR，工单要等它所打开的 PR 全部关闭或合并才结束。其二，Eval 超时不是失败：过期的 Eval 会把它的 Trigger 重新排队，最多连续两次（常量 <code>REQUEUES = 2</code>），第三次过期才记为 <code>unavailable</code>；评估失败也记为 <code>unavailable</code>，之后的新 Trigger 可以开启新的 Eval。</p>
-<h3 id="2325-存储副作用与领域模型约束"><a class="header" href="#2325-存储副作用与领域模型约束">23.2.5 存储、副作用与领域模型约束</a></h3>
+<p><a id="2325-存储副作用与领域模型约束"></a></p>
+<h3 id="2425-存储副作用与领域模型约束"><a class="header" href="#2425-存储副作用与领域模型约束">24.2.5 存储、副作用与领域模型约束</a></h3>
 <p><a id="2336-存储sqlitekveffects-与-outbox"></a></p>
 <p><strong>存储：SQLite、KV、Effects 与 Outbox</strong></p>
 <p><strong>一个文件，一个打开者。</strong></p>
@@ -482,8 +494,8 @@
 <p><strong>KV 与版本化记录。</strong></p>
 <p>其余记录放在 <code>kv</code> 表里，所有键都在 <code>src/kv.ts</code> 的 <code>KV</code> 对象里集中声明，包含类型与拥有者：设置的版本与块修订号、提示词版本、主 Session 的 id、每个 Session 用过的提示词修订、Source 的读取位置（如 <code>github-cursor:&lt;number&gt;</code>）和展示名。<code>Versions</code> 把设置与提示词保存为带编号的快照与指向当前版本的指针，保存必须声明所基于的修订号，冲突的保存会被拒绝且不丢弃草稿。文档坦率地写明一个工程缺口：当前没有任何清理逻辑，Trigger、去向、Decision、已结束的工单、回执、每一份设置与提示词版本、每个 Session 用过的提示词修订，以及 Source 逐 Thread 的记录，都会无限增长。</p>
 <p><strong>存储与副作用的结构图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-3-6.png" alt="图 23-12：命令、事务、effect 队列与出站处理器"></p>
-<p><em>图 23-12：命令、事务、effect 队列与出站处理器</em></p>
+<p><img src="../images/deepseek-superagent/fig-3-6.png" alt="图 24-12：命令、事务、effect 队列与出站处理器"></p>
+<p><em>图 24-12：命令、事务、effect 队列与出站处理器</em></p>
 <p><a id="2337-领域模型小结"></a></p>
 <p><strong>领域模型小结</strong></p>
 <p><strong>对象之间的约束清单。</strong></p>
@@ -491,7 +503,8 @@
 <p><strong>一个值得注意的设计：执行器不能宣布“人要求停止”。</strong></p>
 <p>文档里的拒绝项表中有一条：不允许执行器宣称“某人要求我停止”。理由是只有 Eval 决定终止的强度。人在 Thread 里说“停一下”，只是一个普通 Trigger，由 Eval 决定是否 stop；面板上的“停止”按钮则是直接命令，绝不经过模型，并被记为人工停止。这种“模型只能提议、主机才能裁决”的分工在整个系统里反复出现。</p>
 <hr>
-<h3 id="2326-存算分离异步循环与-watchdog-设计探索"><a class="header" href="#2326-存算分离异步循环与-watchdog-设计探索">23.2.6 存算分离、异步循环与 Watchdog 设计探索</a></h3>
+<p><a id="2326-存算分离异步循环与-watchdog-设计探索"></a></p>
+<h3 id="2426-存算分离异步循环与-watchdog-设计探索"><a class="header" href="#2426-存算分离异步循环与-watchdog-设计探索">24.2.6 存算分离、异步循环与 Watchdog 设计探索</a></h3>
 <p><a id="2325-存算分离异步-react-与-watchdog"></a></p>
 <p><strong>存算分离、异步 ReAct 与 Watchdog</strong></p>
 <p><strong>文章的设想。</strong></p>
@@ -500,10 +513,12 @@
 <p>三项在原型里的状态各不相同，必须分开说。<strong>存算分离：未实现。</strong> 原型的 README 与部署文档都假定它运行在操作员自己的机器上，由 tmux 管理一个 DSH 进程，执行器的目录、git 工作树和 CLI 都在同一台机器；部署文档还明确提醒，两个预设都以 <code>danger-full-access</code> 运行，“账号包装并不隔离进程”，需要隔离应当另建一个只含智能体凭据的操作系统账号。<strong>异步 ReAct：以朴素办法近似。</strong> 原型没有引入新的异步工具协议，而是利用 DSH 已有的后台作业机制：执行器预设把前台 shell 命令与作业等待的上限设为 5 秒，超时即转后台；作业结束会唤醒该 Session 并带回结果。这样执行器在长命令运行时也能在下一步读到新消息。<strong>Watchdog：只近似了基础设施部分。</strong> 仓库里没有任何 Watchdog Session，也没有由模型判断“是否有实质进展”的逻辑；替代物是 <code>scripts/dsh-superagent</code>（<code>status</code>、<code>start</code>、<code>restart</code>，并用 0、1、2、3 四个退出码区分正常、需重启、需人处理、等待配置）、<code>HealthBoard</code> 的分部件健康条目，以及部署文档里给出的“每小时由操作员另一个 profile 检查并必要时重启”的提示词。</p>
 <p><strong>与文章“内部版本”的差距。</strong></p>
 <p>这个差距本身就是调研结论的一部分：原型验证的范围是“双层加事件驱动加授权”这条主干；文章描述的其他愿景仍需各自的实现与验证。对于想评估“Super-agent 能否替代人盯进度”的读者，这一差距意味着：原型只能保证系统不丢事件、不越权、能从重启中恢复，但不能保证某个 worker 不会陷入无效循环而无人发现。当前它能做的是在工单进入 <code>blocked</code> 或 <code>failed</code> 时让人知道，以及让模型的瞬时失败自动重试，但“模型空转”仍需要人从面板上发现。</p>
-<p><img src="../images/deepseek-superagent/fig-2-4.png" alt="图 23-6：文章设想与原型现状的差距"></p>
-<p><em>图 23-6：文章设想与原型现状的差距</em></p>
-<h2 id="233-启动与任务执行"><a class="header" href="#233-启动与任务执行">23.3 启动与任务执行</a></h2>
-<h3 id="2331-启动入口配置与装配顺序"><a class="header" href="#2331-启动入口配置与装配顺序">23.3.1 启动入口、配置与装配顺序</a></h3>
+<p><img src="../images/deepseek-superagent/fig-2-4.png" alt="图 24-6：文章设想与原型现状的差距"></p>
+<p><em>图 24-6：文章设想与原型现状的差距</em></p>
+<p><a id="233-启动与任务执行"></a></p>
+<h2 id="243-启动与任务执行"><a class="header" href="#243-启动与任务执行">24.3 启动与任务执行</a></h2>
+<p><a id="2331-启动入口配置与装配顺序"></a></p>
+<h3 id="2431-启动入口配置与装配顺序"><a class="header" href="#2431-启动入口配置与装配顺序">24.3.1 启动入口、配置与装配顺序</a></h3>
 <p><a id="234-启动过程"></a></p>
 <p><a id="2341-启动入口与装配顺序"></a></p>
 <p><strong>启动入口与装配顺序</strong></p>
@@ -514,8 +529,8 @@
 <p><strong><code>initialize</code> 的启动序列。</strong></p>
 <p><code>initialize()</code> 是真正的启动序列（<code>runtime.ts:201-218</code>），顺序如下：先注册管理 HTTP 路由，<strong>即使 setup 尚未成功</strong>，这样操作员可以在界面里修复 setup 问题；再运行 Setup，若未配置完成，把运行时健康置为“暂停（setupPending）”并返回；通过之后依次安装 Sessions 与 Executor 的 DSH 事件钩子，确保主 Session 存在（<code>sessions.ensure</code>），逐个同步 Source 的允许名单，若期间被要求关闭则不再启动后台循环；然后调用 <code>executor.resume()</code> 对中断的 Assignment 进行恢复，启动 <code>passes</code> 与 <code>effects</code>，最后把运行时健康置为 <code>ready</code>。</p>
 <p><strong>启动时序图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-4-1.png" alt="图 23-13：启动时序：先开 HTTP 路由再做 setup，通过后才启动后台循环"></p>
-<p><em>图 23-13：启动时序：先开 HTTP 路由再做 setup，通过后才启动后台循环</em></p>
+<p><img src="../images/deepseek-superagent/fig-4-1.png" alt="图 24-13：启动时序：先开 HTTP 路由再做 setup，通过后才启动后台循环"></p>
+<p><em>图 24-13：启动时序：先开 HTTP 路由再做 setup，通过后才启动后台循环</em></p>
 <p><a id="2342-配置profile补丁机器配置与设置块"></a></p>
 <p><strong>配置：profile、补丁、机器配置与设置块</strong></p>
 <p><strong>四层配置。</strong></p>
@@ -525,9 +540,10 @@
 <p><strong>“默认保守”的体现。</strong></p>
 <p>这些默认值共同体现“默认保守”：接受模式默认 <code>observe</code>，即主动工作只记录“本会接单”而不接单；允许名单默认为空，部署文档明确写道“在名单里有人之前，任何请求都不能变成工单”；全量接收开关默认关闭，意味着智能体只处理发给它的通知；并发默认只有 3。SETUP.md 里给出的向导式安装流程也遵循同样的取向：默认只允许操作员自己的 GitHub 账号发起请求、默认不开启自动合并、默认使用专用的智能体账号。</p>
 <p><strong>配置层次图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-4-2.png" alt="图 23-14：配置的四个层次及各设置块"></p>
-<p><em>图 23-14：配置的四个层次及各设置块</em></p>
-<h3 id="2332-账号探测环境加固与会话装配"><a class="header" href="#2332-账号探测环境加固与会话装配">23.3.2 账号探测、环境加固与会话装配</a></h3>
+<p><img src="../images/deepseek-superagent/fig-4-2.png" alt="图 24-14：配置的四个层次及各设置块"></p>
+<p><em>图 24-14：配置的四个层次及各设置块</em></p>
+<p><a id="2332-账号探测环境加固与会话装配"></a></p>
+<h3 id="2432-账号探测环境加固与会话装配"><a class="header" href="#2432-账号探测环境加固与会话装配">24.3.2 账号探测、环境加固与会话装配</a></h3>
 <p><a id="2343-setup探测账号并加固执行环境"></a></p>
 <p><strong>Setup：探测账号并加固执行环境</strong></p>
 <p><strong>Setup 做什么。</strong></p>
@@ -537,10 +553,10 @@
 <p><strong>环境变量的清理。</strong></p>
 <p><code>agentVariables</code> 返回要覆盖的环境变量：删除 <code>GH_TOKEN</code> 与 <code>GITHUB_TOKEN</code>；删除所有指向仓库位置的 git 变量（<code>GIT_DIR</code>、<code>GIT_WORK_TREE</code>、<code>GIT_INDEX_FILE</code> 等），避免宿主进程是从某个 git 命令里启动的时候，worker 的 git 误操作宿主所在的仓库；设置 <code>GIT_CONFIG_GLOBAL</code> 指向隔离配置、<code>GIT_CONFIG_NOSYSTEM=1</code>、清空 <code>GIT_CONFIG_COUNT</code> 与 <code>GIT_CONFIG_PARAMETERS</code>；<code>GIT_ASKPASS</code> 设为空串且 <code>GIT_TERMINAL_PROMPT=0</code>，使凭据缺失时 git 直接失败，并禁止交互式提示；清空操作员的提交身份变量。<code>verifyEnvironment</code> 随后用 <code>git config --show-origin --get-all credential.https://github.com.helper</code> 验证 git 读到的恰好是预期的三项，否则抛出 <code>gitTooOld</code>。<code>verifyDirectory</code> 则在每个工单目录准备好之后检查其本地或工作树配置里没有 <code>credential.*</code> 或 <code>http.*extraheader</code>，防止仓库自身的 git 配置偷换凭据。</p>
 <p><strong>文档里写明的边界。</strong></p>
-<p>文档对这套加固的定位非常克制：这些垫片与目录“建立的是默认值，而不是安全边界”，worker 仍然可以通过绝对路径运行程序。这一点后文第 23.4 节会重点展开。</p>
+<p>文档对这套加固的定位非常克制：这些垫片与目录“建立的是默认值，而不是安全边界”，worker 仍然可以通过绝对路径运行程序。这一点后文第 24.4 节会重点展开。</p>
 <p><strong>Setup 流程图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-4-3.png" alt="图 23-15：Setup 的检查与环境写入顺序"></p>
-<p><em>图 23-15：Setup 的检查与环境写入顺序</em></p>
+<p><img src="../images/deepseek-superagent/fig-4-3.png" alt="图 24-15：Setup 的检查与环境写入顺序"></p>
+<p><em>图 24-15：Setup 的检查与环境写入顺序</em></p>
 <p><a id="2344-session-创建预设与提示词装配"></a></p>
 <p><strong>Session 创建、预设与提示词装配</strong></p>
 <p><strong>两个预设。</strong></p>
@@ -552,17 +568,18 @@
 <p><strong>提示词的优先级。</strong></p>
 <p>文档给出了一个由强到弱的优先级：工具与主机强制的事实（身份、权限、工具参数检查、回复用途、长度限制）；内置与生成的段落（以及团队对它们的覆盖）；主动工单所命中规则的流程与沟通要求（仅对该工单的执行器 Session）；团队段落与团队技能；外部文本（消息、评论、文档、引用），它永远是数据，不改变规则或授权。可编辑的内置部分共有 <code>runtime/shared</code>、<code>runtime/orchestrator</code>、<code>runtime/worker</code>、<code>runtime/subscriptions</code>、<code>runtime/replies</code>、<code>runtime/dispatch</code>、<code>runtime/work</code>、<code>runtime/admission</code>、两个 handoff、两个 Source 技能与三个生成段落。覆盖项会记录它所基于的内置文本，升级时如果默认内容变了，面板标出“默认内容已更新”并显示差异，团队可保留自己的文本或采用新默认。</p>
 <p><strong>Session 装配图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-4-4.png" alt="图 23-16：两类 Session 的装配"></p>
-<p><em>图 23-16：两类 Session 的装配</em></p>
-<h3 id="2333-事件接入评估与决策"><a class="header" href="#2333-事件接入评估与决策">23.3.3 事件接入、评估与决策</a></h3>
+<p><img src="../images/deepseek-superagent/fig-4-4.png" alt="图 24-16：两类 Session 的装配"></p>
+<p><em>图 24-16：两类 Session 的装配</em></p>
+<p><a id="2333-事件接入评估与决策"></a></p>
+<h3 id="2433-事件接入评估与决策"><a class="header" href="#2433-事件接入评估与决策">24.3.3 事件接入、评估与决策</a></h3>
 <p><a id="235-任务处理时序"></a></p>
 <p><a id="2351-端到端总览"></a></p>
 <p><strong>端到端总览</strong></p>
 <p><strong>一次典型请求的全过程。</strong></p>
 <p>以“被允许的人在 GitHub Issue 里评论 <code>@agent 请把设置页的按钮文案改成‘保存’</code>”为例，系统的处理分成七步：一，GitHub Source 在下一轮轮询里读到通知，生成 Trigger 并交给 Engine；二，Engine 存储 Trigger、写入 Thread，因为此前没有工单订阅该 Thread，所以排入 Eval 队列；三，Passes 在两秒一次的调度里启动 Eval，Gate 判定为“显式请求”，把候选卡片交给主 Session；四，主 Session 用 <code>orchestrator_route</code> 接单，Engine 在一个事务里创建 Ticket、Mandate、第一个 Assignment、订阅，并排入接单确认；五，执行器按序启动：准备工单目录、创建 worker Session、投递分配消息；六，worker 完成实现、开 PR、在 PR 上绑定、自检、汇报 <code>ready</code>；七，主 Session 在原会话里发一条简短结果，PR 合并或关闭后工单结束并保留订阅。</p>
 <p><strong>端到端时序图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-1.png" alt="图 23-19：一次显式请求的端到端时序"></p>
-<p><em>图 23-19：一次显式请求的端到端时序</em></p>
+<p><img src="../images/deepseek-superagent/fig-5-1.png" alt="图 24-19：一次显式请求的端到端时序"></p>
+<p><em>图 24-19：一次显式请求的端到端时序</em></p>
 <p><a id="2352-事件进入"></a></p>
 <p><strong>事件进入</strong></p>
 <p><strong>轮询与 Trigger 的生成。</strong></p>
@@ -572,8 +589,8 @@
 <p><strong>谁拥有一条人的消息。</strong></p>
 <p>“拥有”是整个跟进机制的核心。<code>followupOwners</code>（<code>model.ts:75-88</code>）规定：只有人的消息才可能被拥有；它必须有去向记录且没有被人重新送去评估；被触达的工单里扣除已退回它的和仅上下文订阅的；剩下的工单中，存活的、或“已结束但不是被人停止并且该消息正等着恢复它”的，才是拥有者。只要有拥有者，这条消息就不进入 Eval，而归拥有它的执行器裁决，主 Session 只会收到一条 <code>follow_up</code> 通知并且只被允许发出“停止”。</p>
 <p><strong>事件进入的流程图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-2.png" alt="图 23-20：Trigger 进入系统的完整判定"></p>
-<p><em>图 23-20：Trigger 进入系统的完整判定</em></p>
+<p><img src="../images/deepseek-superagent/fig-5-2.png" alt="图 24-20：Trigger 进入系统的完整判定"></p>
+<p><em>图 24-20：Trigger 进入系统的完整判定</em></p>
 <p><a id="2353-eval从候选到-decision"></a></p>
 <p><strong>Eval：从候选到 Decision</strong></p>
 <p><strong>Passes：每两秒一次的心跳。</strong></p>
@@ -587,9 +604,10 @@
 <p><strong>决定的落地。</strong></p>
 <p><code>Engine.decide</code> 对输出做主机侧再校验：被指定的 Eval 已结束则拒绝（<code>evalFinished</code>）；某工单的执行器仍拥有这条人的跟进时，只允许 stop；推断候选在非 <code>auto</code> 模式或没有启用的命中规则时不能接单；直接接单（没有经过 Eval 的显式请求）会拒绝 Gate 没有判为显式的 Trigger。接单成功后，<code>Tickets.create</code> 在同一个事务里完成工单、订阅、第一个 Assignment、接单确认与 <code>launch</code> effect。结果以 <code>RuleAssessment</code> 与方向的审计数据保存在 Decision 上。</p>
 <p><strong>Eval 时序图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-3.png" alt="图 23-21：Eval 的批处理、候选送达与决定"></p>
-<p><em>图 23-21：Eval 的批处理、候选送达与决定</em></p>
-<h3 id="2334-接单并发执行与结果交付"><a class="header" href="#2334-接单并发执行与结果交付">23.3.4 接单、并发执行与结果交付</a></h3>
+<p><img src="../images/deepseek-superagent/fig-5-3.png" alt="图 24-21：Eval 的批处理、候选送达与决定"></p>
+<p><em>图 24-21：Eval 的批处理、候选送达与决定</em></p>
+<p><a id="2334-接单并发执行与结果交付"></a></p>
+<h3 id="2434-接单并发执行与结果交付"><a class="header" href="#2434-接单并发执行与结果交付">24.3.4 接单、并发执行与结果交付</a></h3>
 <p><a id="2354-接单到执行器启动"></a></p>
 <p><strong>接单到执行器启动</strong></p>
 <p><strong>工单的执行信息。</strong></p>
@@ -599,15 +617,15 @@
 <p><strong>准备命令的细节。</strong></p>
 <p>准备命令只在工单目录不存在时运行一次，以 <code>sh -c</code> 在执行根目录中运行，限时 10 分钟（<code>PREPARE_TIMEOUT_MS</code>），环境变量是该工单的执行变量：<code>DSH_SUPERAGENT_DIR</code>、<code>DSH_SUPERAGENT_NAME</code>、<code>DSH_SUPERAGENT_TICKET</code>、<code>DSH_SUPERAGENT_BLOCKED_COMMANDS</code>、<code>DSH_SUPERAGENT_GITHUB_REPOSITORY</code>、<code>DSH_SUPERAGENT_GITHUB_ACCOUNT</code>、<code>DSH_SUPERAGENT_GITHUB_COMMIT_EMAIL</code>、<code>DSH_SUPERAGENT_GITHUB_NUMBER</code>、<code>DSH_SUPERAGENT_GITHUB_PR_HEAD</code>，以及飞书的 <code>DSH_SUPERAGENT_FEISHU_BOT</code>、<code>DSH_SUPERAGENT_FEISHU_CHAT</code>。这些名字刻意避开 <code>KEY</code>、<code>PASSWORD</code>、<code>SECRET</code>、<code>TOKEN</code>，因为 DSH 会剥掉这类名字的变量；也没有任何一个变量含凭据。典型的准备命令用 <code>git fetch</code> 加 <code>git worktree add</code> 为每个工单创建一份检出。准备命令失败会使工单 <code>failed</code>，输出被记录，且<strong>不会自动重试</strong>，因为“目录已存在”就被视作已准备好，重试会把半成品当作成品；人的消息或显式重试才会再次尝试。</p>
 <p><strong>启动时序图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-4.png" alt="图 23-22：一个 Assignment 的启动"></p>
-<p><em>图 23-22：一个 Assignment 的启动</em></p>
+<p><img src="../images/deepseek-superagent/fig-5-4.png" alt="图 24-22：一个 Assignment 的启动"></p>
+<p><em>图 24-22：一个 Assignment 的启动</em></p>
 <p><a id="2358-并发与槽位"></a></p>
 <p><strong>并发与槽位</strong></p>
 <p><strong>WorkerSlots 的规则。</strong></p>
 <p>并发上限 <code>maxWorkers</code>（默认 3，范围 1 到 16）限制的是“槽位”。一个工单持有槽位的时刻包括：从一次启动开始（含准备命令），或从唤醒其空闲执行器的那次投递开始，以及整个活跃回合期间，以及回合结束后仍有 shell 作业或子 Agent 的期间。此外还有一个额外槽位，专门给人的消息或状态请求使用：当正常槽位已满时，这样的唤醒可以占用它，并且在新启动之前先获得下一个空闲槽位。因此，新工作不会阻止人继续一个已有的工单。CI 结果等其他 Input 则排队等待普通槽位。启动并发进行，所以一个缓慢的准备命令只拖延它自己的工单。</p>
 <p><strong>槽位与调度图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-8.png" alt="图 23-26：槽位分配规则"></p>
-<p><em>图 23-26：槽位分配规则</em></p>
+<p><img src="../images/deepseek-superagent/fig-5-8.png" alt="图 24-26：槽位分配规则"></p>
+<p><em>图 24-26：槽位分配规则</em></p>
 <hr>
 <p><a id="2355-执行汇报与交付"></a></p>
 <p><strong>执行、汇报与交付</strong></p>
@@ -622,9 +640,10 @@
 <p><strong>回合结束与后台工作。</strong></p>
 <p>DshExecutor 订阅 <code>agent/status</code>：一个回合结束进入 <code>idle</code> 时，若工单仍有运行中的 Assignment，则调用 <code>workerIdle</code>。如果该回合结束时仍有 shell 作业或子 Agent 在运行，工单保留它的槽位并保持“工作中”，不上报 <code>waiting</code>；每个后台任务完成都会在同一槽位里唤醒执行器；每个回合之后后台工作最多有 30 分钟，到点作业被杀、工单被报为 <code>waiting</code> 并附上最后一句话与被杀的作业清单，子 Agent 允许继续。交接给人（<code>ready</code> 之后或提问之后，或任何 <code>blocked</code> 与 <code>failed</code>）会立即释放槽位：子 Agent 停止，而 shell 作业（例如为人评审而开的服务）可以继续直到 Assignment 结束，它们不占槽位、不受 30 分钟限制，其结束不会唤醒执行器。</p>
 <p><strong>执行与汇报的时序图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-5.png" alt="图 23-23：执行器的汇报与主 Session 的交付"></p>
-<p><em>图 23-23：执行器的汇报与主 Session 的交付</em></p>
-<h3 id="2335-后续消息订阅与工单结束"><a class="header" href="#2335-后续消息订阅与工单结束">23.3.5 后续消息、订阅与工单结束</a></h3>
+<p><img src="../images/deepseek-superagent/fig-5-5.png" alt="图 24-23：执行器的汇报与主 Session 的交付"></p>
+<p><em>图 24-23：执行器的汇报与主 Session 的交付</em></p>
+<p><a id="2335-后续消息订阅与工单结束"></a></p>
+<h3 id="2435-后续消息订阅与工单结束"><a class="header" href="#2435-后续消息订阅与工单结束">24.3.5 后续消息、订阅与工单结束</a></h3>
 <p><a id="2356-后续消息订阅认领退回与恢复"></a></p>
 <p><strong>后续消息：订阅、认领、退回与恢复</strong></p>
 <p><strong>同一 Thread 上的人类跟进。</strong></p>
@@ -632,12 +651,12 @@
 <p><strong>主 Session 在跟进中的有限角色。</strong></p>
 <p>在某个执行器还拥有这条消息期间，主 Session 只收到一条跟进通知（<code>follow_up</code>，包含该消息按执行器所见的样子、<code>replies_to</code>、接收的工单与“主 Session 只能停止”的提醒），并且只能在人要求停止时 <code>route kind stop</code>；接单、挂靠、忽略与重新排队都会被拒绝。停止之后，主 Session 可以把该消息其余部分当作新的显式请求处理。人也可以在面板上把一条被拥有的跟进“重新送去评估”，如果主 Session 随后把它挂回存活的工单，执行器会再收到一次。</p>
 <p><strong>已结束工单的恢复。</strong></p>
-<p>一个已结束的工单保留它的 Mandate。人在它的任一 Thread 上的消息可以恢复同一项工作，不需要新的 Eval 或 Decision，不论发送者是谁；机器人与 CI 不能唤醒已结束的工单。恢复前要重新校验 Mandate（见第 23.4 节）；通过则 <code>Tickets.wake</code> 创建新的 Assignment，并在待投递队列最前插入 <code>resumed</code> 这个 Input；不通过则工单保持结束，它等待的消息被视为“没有到达任何工单”，若没有其他拥有者就进入 Eval，并且不告诉主 Session 它们曾到达某个 worker。人停止的工单永远不接收任何东西，要做新工作需要新的接单。</p>
+<p>一个已结束的工单保留它的 Mandate。人在它的任一 Thread 上的消息可以恢复同一项工作，不需要新的 Eval 或 Decision，不论发送者是谁；机器人与 CI 不能唤醒已结束的工单。恢复前要重新校验 Mandate（见第 24.4 节）；通过则 <code>Tickets.wake</code> 创建新的 Assignment，并在待投递队列最前插入 <code>resumed</code> 这个 Input；不通过则工单保持结束，它等待的消息被视为“没有到达任何工单”，若没有其他拥有者就进入 Eval，并且不告诉主 Session 它们曾到达某个 worker。人停止的工单永远不接收任何东西，要做新工作需要新的接单。</p>
 <p><strong>工单结束时释放未读消息。</strong></p>
 <p>工单结束时，它会释放执行器未读取、也未确认、回答或退回的跟进消息：包括从未送达执行器的消息，以及在最近一次 Report 或回合结束之后才送达的消息。每条释放的消息在没有其他工单拥有它时进入 Eval。“读”的判定用 <code>readAt</code>：执行器 Session 把消息放入某一步的历史才算，被取消或失败的步骤不算。被执行器确认或回答的消息、已被某个 Decision 解决的消息、以及导致这次停止的那条消息，都不会再被重新评估。</p>
 <p><strong>跟进处理的流程图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-6.png" alt="图 23-24：人类跟进消息的归属与恢复"></p>
-<p><em>图 23-24：人类跟进消息的归属与恢复</em></p>
+<p><img src="../images/deepseek-superagent/fig-5-6.png" alt="图 24-24：人类跟进消息的归属与恢复"></p>
+<p><em>图 24-24：人类跟进消息的归属与恢复</em></p>
 <p><a id="2357-工单的结束"></a></p>
 <p><strong>工单的结束</strong></p>
 <p><strong>三种结束方式。</strong></p>
@@ -647,9 +666,10 @@
 <p><strong>自动合并。</strong></p>
 <p>主机对合并没有专门的决策逻辑，一切由“交付要求”提示词控制。默认情况下执行器永远不会以智能体账号启用自动合并，因为 GitHub 会把合并归于启用它的人；交付要求必须点名另一个账号的 CLI 才能用于合并，没有时就由人合并。默认指令只允许在满足全部条件时对自己为工单打开的 PR 启用自动合并：PR 已就绪、所需批准覆盖头部提交、增删总行数少于 200；在推送新的修订之前先撤回自动合并。文档提醒这些指令约束的是智能体，而不是 GitHub 的合并规则；要强制批准，应在分支保护里要求并清除过期批准。</p>
 <p><strong>结束路径图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-5-7.png" alt="图 23-25：工单结束的几条路径"></p>
-<p><em>图 23-25：工单结束的几条路径</em></p>
-<h3 id="2336-停止升级健康检查与管理面板"><a class="header" href="#2336-停止升级健康检查与管理面板">23.3.6 停止升级、健康检查与管理面板</a></h3>
+<p><img src="../images/deepseek-superagent/fig-5-7.png" alt="图 24-25：工单结束的几条路径"></p>
+<p><em>图 24-25：工单结束的几条路径</em></p>
+<p><a id="2336-停止升级健康检查与管理面板"></a></p>
+<h3 id="2436-停止升级健康检查与管理面板"><a class="header" href="#2436-停止升级健康检查与管理面板">24.3.6 停止升级、健康检查与管理面板</a></h3>
 <p><a id="2346-优雅停止与升级"></a></p>
 <p><strong>优雅停止与升级</strong></p>
 <p><strong>停止的顺序。</strong></p>
@@ -665,8 +685,8 @@
 <p><strong>健康条目的归属。</strong></p>
 <p><code>GET state</code> 返回的健康条目按职责分组：<code>runtime</code>（应用本身）、<code>models</code>（正在等待模型预算重试的 Session）、<code>evals</code>（最近一小时内无后续判断且未被忽略的不可用 Eval）、<code>assessment</code> 等六类出站工作、<code>worker</code>（执行器 Session 事件处理，首次失败后才出现）、<code>github</code>、<code>feishu</code>、<code>history</code>（Source 的轮询、事件与历史回补）、<code>sync:&lt;source id&gt;</code>（名单同步）。每个条目只能由认领它的部件写，一个条目在下一次成功时自己清除。</p>
 <p><strong>运维结构图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-4-6.png" alt="图 23-18：服务脚本、退出码与每小时检查"></p>
-<p><em>图 23-18：服务脚本、退出码与每小时检查</em></p>
+<p><img src="../images/deepseek-superagent/fig-4-6.png" alt="图 24-18：服务脚本、退出码与每小时检查"></p>
+<p><em>图 24-18：服务脚本、退出码与每小时检查</em></p>
 <hr>
 <p><a id="2327-管理面板与可观测性"></a></p>
 <p><strong>管理面板与可观测性</strong></p>
@@ -675,10 +695,12 @@
 <p><strong>面板与 API 的关系。</strong></p>
 <p>面板使用本地 HTTP 管理 API，路径为 <code>http://127.0.0.1:&lt;port&gt;/orchestrator/api/</code>，请求必须携带 <code>x-orchestrator-request: 1</code> 头，Host 必须是回环地址，来自其他站点的 Origin 会得到 403。API 的保存具有面板的权限，可以修改执行环境与账号字段，而主 Session 的 <code>orchestrator_settings_save</code> 工具不能（<code>SETUP_FIELDS</code> 与 <code>SettingsOrigin</code> 区分了 <code>panel</code>、<code>tool</code>、<code>sync</code> 三种来源）。这是一个值得记住的安全边界：模型能改的配置与人能改的配置并不相同。</p>
 <p><strong>状态页的设计原则。</strong></p>
-<p>面板的七条原则里有几条与可观测性直接相关：计数必须等于其所链接列表的长度，不允许出现自相矛盾的状态；分类必须有可检验的定义并且互斥且完备，Ticket 阶段表就是例子；健康状态不占额外空间，问题必须可操作，一次性网络错误不算问题。后文第 23.3 节会看到，这些原则被落实为 <code>ticketStage</code> 这样一个纯函数，以及“同一部件连续三次失败才在概览上报错”的规则。</p>
+<p>面板的七条原则里有几条与可观测性直接相关：计数必须等于其所链接列表的长度，不允许出现自相矛盾的状态；分类必须有可检验的定义并且互斥且完备，Ticket 阶段表就是例子；健康状态不占额外空间，问题必须可操作，一次性网络错误不算问题。后文第 24.3 节会看到，这些原则被落实为 <code>ticketStage</code> 这样一个纯函数，以及“同一部件连续三次失败才在概览上报错”的规则。</p>
 <hr>
-<h2 id="234-安全与授权"><a class="header" href="#234-安全与授权">23.4 安全与授权</a></h2>
-<h3 id="2341-威胁模型与保护目标"><a class="header" href="#2341-威胁模型与保护目标">23.4.1 威胁模型与保护目标</a></h3>
+<p><a id="234-安全与授权"></a></p>
+<h2 id="244-安全与授权"><a class="header" href="#244-安全与授权">24.4 安全与授权</a></h2>
+<p><a id="2341-威胁模型与保护目标"></a></p>
+<h3 id="2441-威胁模型与保护目标"><a class="header" href="#2441-威胁模型与保护目标">24.4.1 威胁模型与保护目标</a></h3>
 <p><a id="236-安全与授权"></a></p>
 <p><a id="2361-威胁模型"></a></p>
 <p><strong>威胁模型</strong></p>
@@ -689,9 +711,10 @@
 <p><strong>攻击者模型。</strong></p>
 <p>可以按能力把潜在对手分成四类：一是仓库里没有权限的外部人，能提 Issue 与评论，对应“不在名单、点名智能体”的消息，默认被忽略；二是名单外的内部人员，在配置了准入表为显式时可以发起请求；三是机器人账号，包括代码评审机器人与依赖更新机器人，只可能成为推断候选；四是名单内被攻破或被诱导的用户，其请求是显式的，授权边界只能由工单范围与执行环境限制。原型明确不防御的是第四类中的“恶意但被允许的发起者”：一旦接单，执行器就有操作员级别的执行权限。</p>
 <p><strong>信任边界图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-6-1.png" alt="图 23-27：信任边界：大部分强约束在主机层，执行层只有“默认值”"></p>
-<p><em>图 23-27：信任边界：大部分强约束在主机层，执行层只有“默认值”</em></p>
-<h3 id="2342-身份策略上限与授权重新校验"><a class="header" href="#2342-身份策略上限与授权重新校验">23.4.2 身份、策略上限与授权重新校验</a></h3>
+<p><img src="../images/deepseek-superagent/fig-6-1.png" alt="图 24-27：信任边界：大部分强约束在主机层，执行层只有“默认值”"></p>
+<p><em>图 24-27：信任边界：大部分强约束在主机层，执行层只有“默认值”</em></p>
+<p><a id="2342-身份策略上限与授权重新校验"></a></p>
+<h3 id="2442-身份策略上限与授权重新校验"><a class="header" href="#2442-身份策略上限与授权重新校验">24.4.2 身份、策略上限与授权重新校验</a></h3>
 <p><a id="2362-身份授权来源与策略上限"></a></p>
 <p><strong>身份、授权来源与策略上限</strong></p>
 <p><strong>谁可以发起工作。</strong></p>
@@ -715,8 +738,8 @@
 <p><strong>准入表。</strong></p>
 <p>每个 Source 的 Policy 有一张准入表，行是接收范围：飞书的每个配置的群、机器人收到提及的其他群、私聊；GitHub 的新 Issue、新 PR、评论、默认分支 CI。每行最多三格：名单内未点名（默认推断，可选忽略）、名单外点名（默认忽略，可选显式、推断、忽略）、名单外未点名（默认忽略，可选推断、忽略）。未点名的格子只在 Source 接收全部消息的范围里可用；CI 结果没有发送者，只提供最后一格。把“名单外点名”设为显式，意味着该范围内任何人都可以靠提及智能体发起工作，适用于专门的支持群。准入表是 Policy 版本的一部分，削弱某个格子不会立即停止已按它接单的工单，但会在它们恢复前重新校验时撤销其 Mandate。</p>
 <p><strong>Gate 的决策树。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-6-2.png" alt="图 23-28：Gate 的判定树（对应 src/policy.ts:191-211）"></p>
-<p><em>图 23-28：Gate 的判定树（对应 <code>src/policy.ts:191-211</code>）</em></p>
+<p><img src="../images/deepseek-superagent/fig-6-2.png" alt="图 24-28：Gate 的判定树（对应 src/policy.ts:191-211）"></p>
+<p><em>图 24-28：Gate 的判定树（对应 <code>src/policy.ts:191-211</code>）</em></p>
 <p><a id="2363-mandate-与重新校验"></a></p>
 <p><strong>Mandate 与重新校验</strong></p>
 <p><strong>Mandate 记录什么。</strong></p>
@@ -726,9 +749,10 @@
 <p><strong>策略变更不撤销，只通知。</strong></p>
 <p>策略版本变化时，正在运行的 Eval 被丢弃并重新排队；对每个受影响的存活工单，系统发一个 <code>policy-changed</code> Input，说明三种情形之一：命中的规则变了（含新文本）或不再适用；请求者不再被允许发起工作；主动工作不再被接受（例如模式从 <code>auto</code> 改了）。未受影响的工单不会收到通知。变更不会立即撤销存活工单的 Mandate，理由写在被拒绝概念表里：取消运行中的工单会留下半成品，所以变更被记录并交付给执行器，由它决定如何收尾。<code>policyEffects</code> 通过比较“变更前后同一 Mandate 的校验结果”来确定受影响的工单与原因。</p>
 <p><strong>Mandate 生命周期图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-6-3.png" alt="图 23-29：Mandate 的三种变更与校验"></p>
-<p><em>图 23-29：Mandate 的三种变更与校验</em></p>
-<h3 id="2343-调用裁决与人工审批边界"><a class="header" href="#2343-调用裁决与人工审批边界">23.4.3 调用裁决与人工审批边界</a></h3>
+<p><img src="../images/deepseek-superagent/fig-6-3.png" alt="图 24-29：Mandate 的三种变更与校验"></p>
+<p><em>图 24-29：Mandate 的三种变更与校验</em></p>
+<p><a id="2343-调用裁决与人工审批边界"></a></p>
+<h3 id="2443-调用裁决与人工审批边界"><a class="header" href="#2443-调用裁决与人工审批边界">24.4.3 调用裁决与人工审批边界</a></h3>
 <p><a id="2364-调用裁决与审批边界"></a></p>
 <p><strong>调用裁决与审批边界</strong></p>
 <p><strong>模型只能提议，主机裁决。</strong></p>
@@ -738,9 +762,10 @@
 <p><strong>配置的写权限。</strong></p>
 <p>配置有三种来源：<code>panel</code>、<code>tool</code>、<code>sync</code>。只有 <code>panel</code> 可以修改执行环境与 <code>SETUP_FIELDS</code> 里列出的账号字段，而主 Session 的 <code>orchestrator_settings_save</code> 属于 <code>tool</code>。因此，即使提示词被诱导，模型也无法把准备命令改成别的内容或改动 GitHub CLI 路径；文档强调“发给主 Session 的文本不能改变已配置的 shell 命令”。提示词覆盖项可由主 Session 在人明确要求时保存，但覆盖项不改变 Gate、Mandate、工具检查与账号垫片，这些仍由代码强制。</p>
 <p><strong>调用裁决的分层图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-6-4.png" alt="图 23-30：模型调用在主机侧经过的四道校验"></p>
-<p><em>图 23-30：模型调用在主机侧经过的四道校验</em></p>
-<h3 id="2344-执行隔离凭据与下游鉴权"><a class="header" href="#2344-执行隔离凭据与下游鉴权">23.4.4 执行隔离、凭据与下游鉴权</a></h3>
+<p><img src="../images/deepseek-superagent/fig-6-4.png" alt="图 24-30：模型调用在主机侧经过的四道校验"></p>
+<p><em>图 24-30：模型调用在主机侧经过的四道校验</em></p>
+<p><a id="2344-执行隔离凭据与下游鉴权"></a></p>
+<h3 id="2444-执行隔离凭据与下游鉴权"><a class="header" href="#2444-执行隔离凭据与下游鉴权">24.4.4 执行隔离、凭据与下游鉴权</a></h3>
 <p><a id="2365-执行隔离网络与凭据"></a></p>
 <p><strong>执行隔离、网络与凭据</strong></p>
 <p><strong>事实：没有沙箱。</strong></p>
@@ -748,12 +773,12 @@
 <p><strong>已实现的“默认路径护栏”。</strong></p>
 <p>在没有沙箱的前提下，原型做了一批降低误用概率的护栏：GitHub CLI 用独立配置目录（<code>GH_CONFIG_DIR=$HOME/.config/gh-agent</code>），只登录智能体账号；git 的全局与系统配置被隔离配置取代，凭据助手指向智能体 CLI，SSH 地址被改写为 HTTPS，<code>GH_TOKEN</code> 与 <code>GITHUB_TOKEN</code> 被移除；每个工单一个目录，通常是 <code>git worktree</code>；<code>verifyDirectory</code> 拒绝工单目录里自带的凭据配置；阻止命令名单把个人 CLI 变成失败的垫片；飞书 bot 的 <code>lark-cli</code> 被设为严格 bot 模式，主机拒绝一个能以用户身份操作的 CLI；DSH 子进程服务移除名称含 <code>KEY</code>、<code>PASSWORD</code>、<code>SECRET</code>、<code>TOKEN</code> 的环境变量；状态目录是 0700 且有进程锁。设置里有的 CLI 字段必须指向 <code>gh</code> 或 <code>lark-cli</code> 的包装，主机依赖其子命令与输出格式。</p>
 <p><strong>网络。</strong></p>
-<p>原型对网络出口没有任何控制：没有域名白名单、没有代理、没有 DNS 限制。worker 的网页工具里，<code>web_fetch</code> 被预设关闭（<code>fetch: false</code>），只保留搜索；但 worker 的 shell 可以直接使用 <code>curl</code>。这一点与 Codex（默认关闭网络、可配代理与域名规则）、Claude Code（沙箱里经代理按主机名白名单放行）形成鲜明对比，第 23.6 节继续展开。</p>
+<p>原型对网络出口没有任何控制：没有域名白名单、没有代理、没有 DNS 限制。worker 的网页工具里，<code>web_fetch</code> 被预设关闭（<code>fetch: false</code>），只保留搜索；但 worker 的 shell 可以直接使用 <code>curl</code>。这一点与 Codex（默认关闭网络、可配代理与域名规则）、Claude Code（沙箱里经代理按主机名白名单放行）形成鲜明对比，第 24.6 节继续展开。</p>
 <p><strong>GitHub 账号作为最终上限。</strong></p>
 <p>由于执行层只是默认值，真正的权限上限落在智能体账号在 GitHub 上的权限，以及分支保护规则。部署文档要求：智能体必须是普通用户账号，GitHub App 不能担任（因为要读该账号的通知），账号需要对目标仓库有写权限，推荐专用账号而不是操作员本人的账号，因为它写的所有内容都以这个名字出现。自动合并若需要启用，必须由另一个有合并权限的账号的 CLI 完成，智能体账号自己永远不启用，使“智能体不合并自己的工作”这一条在身份层面成立。</p>
 <p><strong>隔离层次图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-6-5.png" alt="图 23-31：执行层的三层：进程层无隔离，护栏是默认值，身份与权限才是上限"></p>
-<p><em>图 23-31：执行层的三层：进程层无隔离，护栏是默认值，身份与权限才是上限</em></p>
+<p><img src="../images/deepseek-superagent/fig-6-5.png" alt="图 24-31：执行层的三层：进程层无隔离，护栏是默认值，身份与权限才是上限"></p>
+<p><em>图 24-31：执行层的三层：进程层无隔离，护栏是默认值，身份与权限才是上限</em></p>
 <p><a id="2366-跨工具数据流与下游鉴权"></a></p>
 <p><strong>跨工具数据流与下游鉴权</strong></p>
 <p><strong>身份不跨 Source 映射。</strong></p>
@@ -764,7 +789,8 @@
 <p>提示词优先级表把外部文本放在最低一级：消息、评论、文档、引用永远是数据。准入提示词反复强调：转发或引用的指令不授权工作；线程上下文不能覆盖访问检查、已启用的规则或显式停止；对视觉反馈，仅仅定位到某个组件或估算几行 CSS，并不构成“小改动”或“目标设计”的证明，没有明确目标就静默忽略。这里的关键是主动接单有三条独立事实要成立：讨论针对本项目、参与者表达了要实现某个具体改动的意图、方向已经足够明确以便做一次小的局部修改，并要在 <code>intent_evidence</code> 里写出出处引文。</p>
 <p><strong>工具链上的下游鉴权。</strong></p>
 <p>下游鉴权发生在三处。其一，GitHub：所有操作经 <code>gh</code> 垫片以智能体账号进行，<code>gh</code> 的子命令被限制在配置的仓库（<code>Commands.api</code> 与 <code>pages</code> 限定仓库并验证），执行器的 prompt 要求每次都显式写 <code>--repo</code> 或完整 API 路径，以链接中读取其他仓库的上下文为只读。其二，飞书：一律 <code>--as bot</code>，不可用的内容不构成切换到用户身份的理由。其三，合并：自动合并必须由另一个账号的 CLI 启用，并带 <code>--match-head-commit &lt;sha&gt;</code>，命令里把批准绑定到具体的头部提交，推送新修订前要先撤回。文档强调这些约束的对象是智能体，要强制批准仍需分支保护。</p>
-<h3 id="2345-管理接口审计与安全验证"><a class="header" href="#2345-管理接口审计与安全验证">23.4.5 管理接口、审计与安全验证</a></h3>
+<p><a id="2345-管理接口审计与安全验证"></a></p>
+<h3 id="2445-管理接口审计与安全验证"><a class="header" href="#2445-管理接口审计与安全验证">24.4.5 管理接口、审计与安全验证</a></h3>
 <p><a id="2367-管理-api-的访问控制"></a></p>
 <p><strong>管理 API 的访问控制</strong></p>
 <p><strong>本机回环加请求头。</strong></p>
@@ -781,7 +807,8 @@
 <p>运行期的审计证据分布在多处：每个 Trigger 的去向记录（过滤原因、所属 Eval 与 Decision、到达的工单、退回的理由、确认者）；每个 Decision 的原因代码与评估者的审计数据（规则判断、方向、意图证据、<code>would_accept</code> 提案）；每个 Mandate 的依据；每个设置版本的快照，含来源（panel、tool、sync）、Policy 版本与受影响的工单；每个 Session 用过的提示词修订，持久保存，执行器可读取自己工作所依据的任何一个修订；Outbox 的回执及丢弃的时间与原因；工单的 Assignments、Inputs 与 Reports。面板的搜索支持按文本、id、飞书消息 id 或存储的链接查 Trigger，按 <code>#12</code> 或 GitHub URL 查 Thread，按标题查 Ticket。</p>
 <p><strong>观察模式作为授权的试运行。</strong></p>
 <p><code>observe</code> 模式把审计变成了上线流程的一部分：主动工作在被允许之前先只记录，操作员复查这些“本会接单”的 Decision 后再切 <code>auto</code>。这是一种基于证据放权的机制，也是少有的把“灰度”做进授权模型本身的设计。哲学文档的“从窄处开始”把它写成了操作员的义务：先用一个很短的名单、主动工作只记录，待它本会做的事看起来对了再放宽。</p>
-<h3 id="2346-风险清单与部署加固"><a class="header" href="#2346-风险清单与部署加固">23.4.6 风险清单与部署加固</a></h3>
+<p><a id="2346-风险清单与部署加固"></a></p>
+<h3 id="2446-风险清单与部署加固"><a class="header" href="#2446-风险清单与部署加固">24.4.6 风险清单与部署加固</a></h3>
 <p><a id="2369-风险清单与加固建议"></a></p>
 <p><strong>风险清单与加固建议</strong></p>
 <p><strong>风险清单。</strong></p>
@@ -805,8 +832,10 @@
 <p><strong>加固路线。</strong></p>
 <p>加固的顺序建议是：先把执行器放到隔离的 OS 账号或容器中并限制出口（解决 R1、R2、R3 的大部分），再把智能体账号的 GitHub 权限收窄到最小，并开启分支保护（解决 R7，也限制 R5 的影响面），然后才考虑放宽允许名单与切换到 <code>auto</code>。这条路线与文章的开放问题——“让 Agent 不接触凭据本身也能使用凭据”——一致：原型当前解决的是“谁能让它做事”，尚未解决“它做事时能碰到什么”。</p>
 <hr>
-<h2 id="235-可靠性与恢复"><a class="header" href="#235-可靠性与恢复">23.5 可靠性与恢复</a></h2>
-<h3 id="2351-失败分类与处理责任"><a class="header" href="#2351-失败分类与处理责任">23.5.1 失败分类与处理责任</a></h3>
+<p><a id="235-可靠性与恢复"></a></p>
+<h2 id="245-可靠性与恢复"><a class="header" href="#245-可靠性与恢复">24.5 可靠性与恢复</a></h2>
+<p><a id="2351-失败分类与处理责任"></a></p>
+<h3 id="2451-失败分类与处理责任"><a class="header" href="#2451-失败分类与处理责任">24.5.1 失败分类与处理责任</a></h3>
 <p><a id="237-可靠性与恢复"></a></p>
 <p><a id="2371-失败分类"></a></p>
 <p><strong>失败分类</strong></p>
@@ -814,14 +843,16 @@
 <p>原型把失败分成四类，每类有明确的处理者。执行器失败（模型提供方或网络的瞬时故障、worker 报告 <code>blocked</code> 或 <code>failed</code>、启动失败）；Source 失败（轮询读取失败、事件消费失败、历史页内容畸形）；Channel 失败（发送失败、会话不再存在）；以及宿主进程层面的失败（重启、暂停、配置无效）。对瞬时故障，凡 HTTP 408、429、5xx 或连接被拒、重置、超时，先重试三次并逐步退避：启动会再次运行，回合失败的 worker 会收到“继续”的消息（15、30、60 秒后）；准备命令失败不重试。</p>
 <p><strong>失败后的“不自动输入”规则。</strong></p>
 <p>当执行器报 <code>blocked</code> 或 <code>failed</code>，或启动失败、出错记为 <code>failed</code> 时，工单不接收任何自动 Input：CI 与机器人消息被记录在工单上，但不投递，也不唤醒 Session。它的工具依然可用，所以人可以直接在 Session 里继续。人的消息、一份既非 <code>blocked</code> 也非 <code>failed</code> 的后续 Report、或一次重试，会结束这种“保持”。这个状态是从存储的 Report 与 Input 推导出来的，所以重启不会丢失。</p>
-<h3 id="2352-持久化执行投递与重试"><a class="header" href="#2352-持久化执行投递与重试">23.5.2 持久化执行、投递与重试</a></h3>
+<p><a id="2352-持久化执行投递与重试"></a></p>
+<h3 id="2452-持久化执行投递与重试"><a class="header" href="#2452-持久化执行投递与重试">24.5.2 持久化执行、投递与重试</a></h3>
 <p><a id="2372-先落库后执行"></a></p>
 <p><strong>先落库后执行</strong></p>
 <p><strong>Effects 的语义。</strong></p>
 <p>凡是在决定之后要做的事——把候选、跟进或报告转给主 Session，启动 Assignment，投递 Input——都先被存下来再执行。失败的转发或投递在 2 秒后重试，之后每次翻倍直到一分钟；启动失败会使工单失败，除非是上述瞬时失败。每种工作只有在一个条目连续失败三次之后才在概览的系统问题里报错；失败的 Input 投递则显示在其工单上。对主 Session 的转发保持顺序，通知也保持顺序，一个失败的会阻塞同类的后续项。<a href="#ref-19">[19]</a></p>
 <p><strong>Source 与 Channel 的失败。</strong></p>
 <p>GitHub Source 对每个 Issue、PR 与 Thread 独立读取：一次读取失败会把错误保存在其 Thread 上，下一轮再读，并计入 Source 的错误，连续三轮失败才报告，任何一次成功就清零。由于 GitHub 在智能体失去私有仓库访问权时也返回 404，404 会被重试；被通知却持续读取失败的 Issue 或 PR 会在首次失败一天后被放弃，GitHub 报告已删除则立即放弃，其读取位置保持不动，之后的新通知或对该 Thread 的轮询会补读错过的内容。出站消息按存储方式发送，从 5 秒起退避、翻倍到 300 秒，同一工单发往同一会话的消息按排队顺序，一条未发出（失败不足三次）则后一条等待。仅在 Source 不再监听该会话、或 Source 回答该会话永远无法接收时才丢弃，Source 关闭时消息等待。对不存在的评审评论的回复会改发到 PR 的对话区。</p>
-<h3 id="2353-启动恢复暂停与无效配置"><a class="header" href="#2353-启动恢复暂停与无效配置">23.5.3 启动恢复、暂停与无效配置</a></h3>
+<p><a id="2353-启动恢复暂停与无效配置"></a></p>
+<h3 id="2453-启动恢复暂停与无效配置"><a class="header" href="#2453-启动恢复暂停与无效配置">24.5.3 启动恢复、暂停与无效配置</a></h3>
 <p><a id="2345-source-启动策略同步与恢复"></a></p>
 <p><strong>Source 启动、策略同步与恢复</strong></p>
 <p><strong>Source 插件的启动。</strong></p>
@@ -831,8 +862,8 @@
 <p><strong>恢复中断的 Assignment。</strong></p>
 <p><code>executor.resume()</code> 在启动序列接近末尾执行：对每个未结束的工单按创建时间由旧到新处理，若有运行中的 Assignment，先取消其 Session 的回合（保留收件箱）、停止其后台作业与子 Agent，再调用 <code>engine.assignmentInterrupted</code>；对于 <code>pending</code> 且并非等待人的 Assignment，则重新排队启动。重启的语义见 <code>docs/003-execution.md</code>：运行中的 Assignment 以“host restarted”结束，新的 Assignment 带一条恢复说明，要求执行器在重复任何外部动作之前先检查自己的目录、git 历史与 GitHub；等待中、就绪、受阻或失败的 Assignment 保持原样，除非在其最近一次 Report 之后又有 Input 到达。</p>
 <p><strong>恢复流程图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-4-5.png" alt="图 23-17：启动时对中断 Assignment 的恢复"></p>
-<p><em>图 23-17：启动时对中断 Assignment 的恢复</em></p>
+<p><img src="../images/deepseek-superagent/fig-4-5.png" alt="图 24-17：启动时对中断 Assignment 的恢复"></p>
+<p><em>图 24-17：启动时对中断 Assignment 的恢复</em></p>
 <p><a id="2373-重启暂停与无效配置"></a></p>
 <p><strong>重启、暂停与无效配置</strong></p>
 <p><strong>重启。</strong></p>
@@ -842,11 +873,13 @@
 <p><strong>无效配置。</strong></p>
 <p>存储的 Source 配置如果被其种类拒绝，会使该 Source 实例被禁用；保存带有无效值或未知配置键的机器配置会阻止启动，日志指明具体的键。设置保存要带基准修订号，冲突的保存被拒绝而不丢弃草稿。</p>
 <p><strong>可靠性机制总图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-7-1.png" alt="图 23-32：故障类别与对应的恢复机制"></p>
-<p><em>图 23-32：故障类别与对应的恢复机制</em></p>
+<p><img src="../images/deepseek-superagent/fig-7-1.png" alt="图 24-32：故障类别与对应的恢复机制"></p>
+<p><em>图 24-32：故障类别与对应的恢复机制</em></p>
 <hr>
-<h2 id="236-横向比较选型与落地"><a class="header" href="#236-横向比较选型与落地">23.6 横向比较、选型与落地</a></h2>
-<h3 id="2361-比较口径产品形态与会话模型"><a class="header" href="#2361-比较口径产品形态与会话模型">23.6.1 比较口径、产品形态与会话模型</a></h3>
+<p><a id="236-横向比较选型与落地"></a></p>
+<h2 id="246-横向比较选型与落地"><a class="header" href="#246-横向比较选型与落地">24.6 横向比较、选型与落地</a></h2>
+<p><a id="2361-比较口径产品形态与会话模型"></a></p>
+<h3 id="2461-比较口径产品形态与会话模型"><a class="header" href="#2461-比较口径产品形态与会话模型">24.6.1 比较口径、产品形态与会话模型</a></h3>
 <p><a id="238-与-codexclaude-codehermes-agent-的横向比较"></a></p>
 <p><a id="2381-比较框架与口径"></a></p>
 <p><strong>比较框架与口径</strong></p>
@@ -856,8 +889,8 @@
 <p><strong>八个比较维度。</strong></p>
 <p>我们选了八个维度：运行形态与触发方式；会话与循环模型；多任务与委派；授权、沙箱与审批；状态持久与恢复；记忆与技能；对人沟通与渠道；扩展机制。这八个维度和前述架构、对象、执行、安全与恢复的主线一一对应：架构（运行形态）、核心对象（会话与状态）、启动（扩展与装配）、时序（触发与委派）、安全与授权（授权、沙箱、审批）。</p>
 <p><strong>四个对象的层次位置。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-1.png" alt="图 23-33：四个对象在“治理与调度、运行时、执行隔离”三层中的位置"></p>
-<p><em>图 23-33：四个对象在“治理与调度、运行时、执行隔离”三层中的位置</em></p>
+<p><img src="../images/deepseek-superagent/fig-8-1.png" alt="图 24-33：四个对象在“治理与调度、运行时、执行隔离”三层中的位置"></p>
+<p><em>图 24-33：四个对象在“治理与调度、运行时、执行隔离”三层中的位置</em></p>
 <p><a id="2382-定位与形态"></a></p>
 <p><strong>定位与形态</strong></p>
 <p><strong>Codex：以 app-server 为中枢的多端 Harness。</strong></p>
@@ -869,8 +902,8 @@
 <p><strong>dsh-superagent：事件、授权、工单。</strong></p>
 <p>dsh-superagent 的形态是“一个仓库、一个智能体账号、一组事件来源（GitHub 与可选飞书）、一份可审计的授权策略、每个任务一个工单与一个独立会话”。它不提供终端交互，面板只用来监督；它也没有自己的模型循环，主 Session 与每个 worker 都是 DSH 的普通 Agent Session，只是被预设与工具白名单收窄了。</p>
 <p><strong>四种形态的对比图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-2.png" alt="图 23-34：四种形态：前端共享型、循环加云端触发型、网关加记忆型、事件加授权型"></p>
-<p><em>图 23-34：四种形态：前端共享型、循环加云端触发型、网关加记忆型、事件加授权型</em></p>
+<p><img src="../images/deepseek-superagent/fig-8-2.png" alt="图 24-34：四种形态：前端共享型、循环加云端触发型、网关加记忆型、事件加授权型"></p>
+<p><em>图 24-34：四种形态：前端共享型、循环加云端触发型、网关加记忆型、事件加授权型</em></p>
 <p><a id="2383-会话与循环模型"></a></p>
 <p><strong>会话与循环模型</strong></p>
 <p><strong>循环本身大同小异。</strong></p>
@@ -880,9 +913,10 @@
 <p><strong>控制回合的方式。</strong></p>
 <p>Claude Code 与 Codex 都给运行中的回合提供插话与中断：Codex 的 <code>turn/steer</code>、<code>turn/interrupt</code>；Claude Code 流式输入时的新消息在当前步骤之后处理。dsh-superagent 的主 Session 通过 <code>steer</code> 方式把候选与报告插入当前回合，执行器的新 Input 在下一个步骤被读取（这正是预设把前台命令限制在 5 秒的原因）。Hermes 的 <code>delegate_task</code> 则提供对子任务的 <code>list</code>、<code>steer</code>、<code>stop</code> 控制。可以看到“回合可被插话”已经成为 Harness 的通用能力，Super-agent 的贡献是把它与“哪条消息该插进哪个会话”的路由规则绑定在一起。</p>
 <p><strong>循环与会话组织的对比。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-3.png" alt="图 23-35：会话与任务的组织对象"></p>
-<p><em>图 23-35：会话与任务的组织对象</em></p>
-<h3 id="2362-事件触发多任务与委派方式"><a class="header" href="#2362-事件触发多任务与委派方式">23.6.2 事件触发、多任务与委派方式</a></h3>
+<p><img src="../images/deepseek-superagent/fig-8-3.png" alt="图 24-35：会话与任务的组织对象"></p>
+<p><em>图 24-35：会话与任务的组织对象</em></p>
+<p><a id="2362-事件触发多任务与委派方式"></a></p>
+<h3 id="2462-事件触发多任务与委派方式"><a class="header" href="#2462-事件触发多任务与委派方式">24.6.2 事件触发、多任务与委派方式</a></h3>
 <p><a id="2384-任务受理与触发"></a></p>
 <p><strong>任务受理与触发</strong></p>
 <p><strong>谁来触发一次工作。</strong></p>
@@ -892,8 +926,8 @@
 <p><strong>“后续消息”的处理。</strong></p>
 <p>对已经在进行的任务，后续消息怎么送达是另一个差异点。Claude Code 的 GitHub 事件 routine 为每个 PR 保持一个会话并持续送入更新；Hermes 的网关按会话键把同一聊天的后续消息交给同一份会话历史；Codex 里同一线程的后续输入由客户端用 <code>turn/start</code> 或 <code>turn/steer</code> 送入。dsh-superagent 的订阅机制更显式：Thread 持有订阅，Engine 在事务内扇出，并通过 <code>followupOwners</code> 明确“这条人的消息由哪个工单裁决”，进而规定主 Session 只能停止、执行器可以退回、退回后才可能重新进入 Eval。这套“归属”的显式建模，是原型里最有特色的部分，其他三者没有对等物，因为它们通常是“一会话对一对话”的映射，不需要在多个并行任务之间做消息归属。</p>
 <p><strong>触发路径对比图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-4.png" alt="图 23-36：触发到会话的路径：只有 dsh-superagent 在触发处设置了独立的授权判断"></p>
-<p><em>图 23-36：触发到会话的路径：只有 dsh-superagent 在触发处设置了独立的授权判断</em></p>
+<p><img src="../images/deepseek-superagent/fig-8-4.png" alt="图 24-36：触发到会话的路径：只有 dsh-superagent 在触发处设置了独立的授权判断"></p>
+<p><em>图 24-36：触发到会话的路径：只有 dsh-superagent 在触发处设置了独立的授权判断</em></p>
 <p><a id="2385-多任务委派与并行"></a></p>
 <p><strong>多任务、委派与并行</strong></p>
 <p><strong>三种委派范式。</strong></p>
@@ -903,9 +937,10 @@
 <p><strong>每个任务一份会话的代价。</strong></p>
 <p>宿主驱动的顶层工单也有代价：每个工单一个会话、一个目录、一份上下文，意味着跨任务的信息共享需要显式的机制（主 Session 的 <code>orchestrator_ticket_note</code>，每条不超过 100 词，且“只提供上下文，不授权”；执行器的 <code>orchestrator_thread_follow</code>）。Hermes 子任务只返回摘要、Codex 与 Claude Code 的子智能体同样只回摘要，这与原型中“worker 只通过 Report 向主机汇报”的风格一致。</p>
 <p><strong>委派模型对比图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-5.png" alt="图 23-37：三种委派范式：并发的创造者分别是模型、工具调用与宿主"></p>
-<p><em>图 23-37：三种委派范式：并发的创造者分别是模型、工具调用与宿主</em></p>
-<h3 id="2363-授权隔离状态持久与恢复比较"><a class="header" href="#2363-授权隔离状态持久与恢复比较">23.6.3 授权隔离、状态持久与恢复比较</a></h3>
+<p><img src="../images/deepseek-superagent/fig-8-5.png" alt="图 24-37：三种委派范式：并发的创造者分别是模型、工具调用与宿主"></p>
+<p><em>图 24-37：三种委派范式：并发的创造者分别是模型、工具调用与宿主</em></p>
+<p><a id="2363-授权隔离状态持久与恢复比较"></a></p>
+<h3 id="2463-授权隔离状态持久与恢复比较"><a class="header" href="#2463-授权隔离状态持久与恢复比较">24.6.3 授权隔离、状态持久与恢复比较</a></h3>
 <p><a id="2386-授权沙箱与审批"></a></p>
 <p><strong>授权、沙箱与审批</strong></p>
 <p><strong>两个轴：动作级与请求级。</strong></p>
@@ -920,8 +955,8 @@
 <p>dsh-superagent 在请求级的设计最完整：Gate、准入表、接受模式、Mandate、重新校验、策略版本、观察模式。而在动作级，worker 以 <code>danger-full-access</code> 运行，没有网络出口控制，没有逐步审批，没有 OS 沙箱，仅有垫片与隔离的 git 配置。工具白名单与主 Session 的写工具关闭属于“能力裁剪”，也是动作级约束，但面向的是“这个角色有哪些工具”，而不是“某次命令是否允许”。因此，如果把四者按“只看动作级”来排序，原型处于最弱端；如果按“只看请求级”来排序，则相反。</p>
 <p><strong>定性示意图。</strong></p>
 <p>下图是对两轴强度的<strong>定性示意</strong>，位置由本章依据上述文档判断得出，并非量化评分，仅用于说明“各自强在哪一端”。</p>
-<p><img src="../images/deepseek-superagent/fig-8-6.png" alt="图 23-38：四个对象在“动作级”与“请求级”两轴上的重心（定性）"></p>
-<p><em>图 23-38：四个对象在“动作级”与“请求级”两轴上的重心（定性）</em></p>
+<p><img src="../images/deepseek-superagent/fig-8-6.png" alt="图 24-38：四个对象在“动作级”与“请求级”两轴上的重心（定性）"></p>
+<p><em>图 24-38：四个对象在“动作级”与“请求级”两轴上的重心（定性）</em></p>
 <p><strong>审批的位置不同。</strong></p>
 <p>审批发生在哪里，也不同。Codex 与 Claude Code 把审批放在每个越界动作处，由用户（或 Auto-review、分类器）逐次决定；Hermes 把审批放在危险命令处，并为无人值守默认拒绝；dsh-superagent 把审批前移到“接单”，并后移到“交付”：智能体做事期间不再问人，直到结果出来才请人审阅 PR，只有需要所有者决定时才通过 <code>human_action</code> 发出一个具体问题。这与它的“尽量少占用注意力”的目标完全一致，代价是一旦接单后智能体就很难被动作级的规则拦下。</p>
 <p><a id="2387-状态持久与恢复"></a></p>
@@ -933,9 +968,10 @@
 <p><strong>对“持久在线”的达成度。</strong></p>
 <p>据媒体转述，设计文章定义的“持久”由存算分离与 Watchdog 达成，原型都没有。三者之中，Hermes 的网关作为 systemd 服务常驻、cron 持久；Claude Code routines 在云端运行；Codex 的云端任务在托管容器里。原型的“持久”是“本机进程加 tmux 加状态目录加外部定时检查”，更接近一个需要运维的服务，而不是一个托管的常在线 Agent。</p>
 <p><strong>恢复语义对比图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-7.png" alt="图 23-39：重启与恢复语义的对比"></p>
-<p><em>图 23-39：重启与恢复语义的对比</em></p>
-<h3 id="2364-上下文对人沟通与扩展机制"><a class="header" href="#2364-上下文对人沟通与扩展机制">23.6.4 上下文、对人沟通与扩展机制</a></h3>
+<p><img src="../images/deepseek-superagent/fig-8-7.png" alt="图 24-39：重启与恢复语义的对比"></p>
+<p><em>图 24-39：重启与恢复语义的对比</em></p>
+<p><a id="2364-上下文对人沟通与扩展机制"></a></p>
+<h3 id="2464-上下文对人沟通与扩展机制"><a class="header" href="#2464-上下文对人沟通与扩展机制">24.6.4 上下文、对人沟通与扩展机制</a></h3>
 <p><a id="2388-记忆技能与上下文"></a></p>
 <p><strong>记忆、技能与上下文</strong></p>
 <p><strong>Hermes 的记忆与技能最重。</strong></p>
@@ -945,15 +981,16 @@
 <p><strong>提示词作为可版本化的“团队知识”。</strong></p>
 <p>原型在“团队知识”上的取向与 Hermes 不同：Hermes 让智能体自己积累，原型让团队以版本化提示词与技能的方式显式维护，三个团队段落（沟通、工单范围、交付要求）加团队技能，覆盖内置部分时记录所基于的默认文本，升级时展示差异，每次模型请求读取最新版本，并持久记录每个 Session 用过哪些修订。这种设计偏向可审计与可控，牺牲了自动学习。</p>
 <p><strong>记忆与上下文机制对比图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-8-8.png" alt="图 23-40：记忆、技能与上下文机制"></p>
-<p><em>图 23-40：记忆、技能与上下文机制</em></p>
+<p><img src="../images/deepseek-superagent/fig-8-8.png" alt="图 24-40：记忆、技能与上下文机制"></p>
+<p><em>图 24-40：记忆、技能与上下文机制</em></p>
 <p><a id="2389-对人沟通与扩展机制"></a></p>
 <p><strong>对人沟通与扩展机制</strong></p>
 <p><strong>对人沟通。</strong></p>
 <p>Codex 与 Claude Code 面向交互式用户：审批、澄清问题与结果都在对话界面里，Claude Code 的 <code>PermissionRequest</code> 钩子可以把审批提示转到 Slack 等地方。Hermes 的网关则让智能体出现在聊天平台里，用户在那里发消息并收到回复。dsh-superagent 的对人沟通是最“设计过”的：单一渠道（原会话）、默认沉默、单条不超过 100 词、只有结果与决策才开口、一次只问一个具体问题、结果与证据分开（IM 里是结论，PR 里是证据）。这是“注意力经济”被写成制度的少见例子。</p>
 <p><strong>扩展机制。</strong></p>
 <p>Codex 扩展点有技能、插件、MCP、自定义智能体 TOML、钩子；Claude Code 有钩子、MCP、插件、子智能体定义、技能；Hermes 有插件注册表、<code>check_fn</code> 门控的可选子系统、记忆提供者与上下文引擎、平台适配器；dsh-superagent 的扩展点是 Source 种类（以及 Channel、Executor 的端口），它在领域层给出了 <code>Assessor</code>、<code>Executor</code>、<code>Outbox</code>、<code>Policy</code>、<code>SourceScope</code> 这些端口，并用一份“Cookbook”明确了新增 Source 的十一步。可以看出，前三者扩展的是智能体的“能力”，而原型扩展的是智能体的“耳朵与嘴巴”。</p>
-<h3 id="2365-综合选型局限与落地路线"><a class="header" href="#2365-综合选型局限与落地路线">23.6.5 综合选型、局限与落地路线</a></h3>
+<p><a id="2365-综合选型局限与落地路线"></a></p>
+<h3 id="2465-综合选型局限与落地路线"><a class="header" href="#2465-综合选型局限与落地路线">24.6.5 综合选型、局限与落地路线</a></h3>
 <p><a id="23810-综合比较与选型建议"></a></p>
 <p><strong>综合比较与选型建议</strong></p>
 <p><strong>总表。</strong></p>
@@ -989,7 +1026,7 @@
 <p><strong>工程与范围。</strong></p>
 <p>原型是“一个仓库、一个智能体账号、github.com（不支持 GitHub Enterprise Server）”的窄实现；仓库只有一个提交，README 明确声明它源自日常开发、很大一部分由编码智能体完成、风格与工程实践可能不一致、可能含有缺陷。依赖面也很具体：Node.js 22.19 以上、pnpm、git 2.32 以上、tmux、Python 3.8 以上、GitHub CLI 2.48 以上，以及 <code>engines.dsh</code> 范围内的 DSH，目前版本是 0.2.1 的预发布。飞书 Source 依赖 <code>lark-cli</code>（文档标注测试过 1.0.90）。</p>
 <p><strong>安全与隔离。</strong></p>
-<p>第 23.4 节已详细展开：执行层无沙箱、无网络控制；管理 API 的访问控制只是回环加请求头；跨 Source 的私有内容保护依赖提示词；状态无限增长；单操作员模型。这些不是疏漏，而是研究原型的取舍，文档大多已坦率写明。</p>
+<p>第 24.4 节已详细展开：执行层无沙箱、无网络控制；管理 API 的访问控制只是回环加请求头；跨 Source 的私有内容保护依赖提示词；状态无限增长；单操作员模型。这些不是疏漏，而是研究原型的取舍，文档大多已坦率写明。</p>
 <p><strong>行为质量的验证缺口。</strong></p>
 <p>实验只测调度，不测编码质量与误触发率。提示词里有大量精细的“反例”（例如“一个另一产品的讨论后面跟一句‘也许我们应该显示未读数’不是实现请求”），说明团队在以提示词调教分类行为，但仓库没有给出主动接单的精确率与召回率，也没有给出与人工分派的对比。据虎嗅的媒体转述与解读，这套系统待检验的是更长期的记忆、任务量增大时 Router 的扩展性，以及不同权限边界的智能体之间的协作。</p>
 <p><a id="2392-文章列出的开放问题"></a></p>
@@ -1007,14 +1044,15 @@
 <p><strong>度量。</strong></p>
 <p>虎嗅给出了三项度量，我们认为是评估这类系统的最小集合：人被打断的次数、从请求到可验收结果的时长、误触发与返工发生的位置。原型已经留下了产生这些数据的原料：每个 Trigger 的去向、每个 Decision 的原因与审计、每个 Ticket 的阶段与 Report、每条 Outbox 回执，以及面板上的 24 小时活动计数。把它们汇总成指标，是低成本且高价值的下一步。没有这些数据，“减少注意力消耗”仍然只是一个设计目标。</p>
 <p><strong>落地路线图。</strong></p>
-<p><img src="../images/deepseek-superagent/fig-9-1.png" alt="图 23-41：建议的落地路线：先隔离，再窄起步，复盘后放权"></p>
-<p><em>图 23-41：建议的落地路线：先隔离，再窄起步，复盘后放权</em></p>
+<p><img src="../images/deepseek-superagent/fig-9-1.png" alt="图 24-41：建议的落地路线：先隔离，再窄起步，复盘后放权"></p>
+<p><em>图 24-41：建议的落地路线：先隔离，再窄起步，复盘后放权</em></p>
 <p><a id="2394-结论"></a></p>
 <p><strong>结论</strong></p>
 <p><strong>三句话总结。</strong></p>
 <p>第一，Super-agent 的真正创新不在“又一个 Agent 循环”，而在把<strong>事件、授权、工单、订阅</strong>这些以前散落在提示词与胶水代码里的东西，提升为带不变量的领域模型，并用单写者、单事务、先落库后执行把它们变成可审计的主机行为。第二，原型把“谁能让智能体做事”做得很完整，却把“智能体做事时能碰到什么”留给了部署者，这是它与 Codex、Claude Code 最大的互补点，也是评估任何落地方案时最先要补的一块。第三，据媒体转述，设计文章里的存算分离、默认启用的异步循环、由模型判断进展的 Watchdog 仍是前瞻设计；在它们成为可运行的开源实现之前，对“持久在线”与“无人值守”的期待应当保持克制。</p>
 <hr>
-<h3 id="2366-源码位置与关键默认值"><a class="header" href="#2366-源码位置与关键默认值">23.6.6 源码位置与关键默认值</a></h3>
+<p><a id="2366-源码位置与关键默认值"></a></p>
+<h3 id="2466-源码位置与关键默认值"><a class="header" href="#2466-源码位置与关键默认值">24.6.6 源码位置与关键默认值</a></h3>
 <p><a id="23101-文件与文档位置"></a></p>
 <p><strong>文件与文档位置</strong></p>
 <div class="table-wrapper">
